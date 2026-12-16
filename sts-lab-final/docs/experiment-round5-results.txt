@@ -1,0 +1,135 @@
+Round 5: completed training and evaluation review
+=================================================
+Reviewed: 2026-12-01, Asia/Shanghai.
+Evidence: artifacts/a10-round5/{status,execution,final-audit,results,review}.json.
+Training and evaluation integrity: PASSED.
+Supplementary observability review: DEFECT FOUND (full-run second-Boss stage
+resource telemetry); details and consequences below. Preserve frozen sources.
+
+Completion and training health
+-------------------------------
+Started: 13:58:42. Continue finished at 18:30:21; chain_curriculum finished
+at 18:37:10. All evaluations and automatic audits/reporting finished 20:01:54.
+Both trained for 306 updates from v1975 to v2281, with full optimizer restore.
+Continue added 20,062,049 accepted decisions; chain_curriculum added 20,062,887.
+Each exceeded the required +20M at a complete update boundary. All processes
+exited normally, and no training or evaluation process remains active.
+The review launched no new training/evaluation and did not swap the live model.
+
+Both logs contain zero skipped nonfinite-gradient batches, stuck episodes,
+stale steps and dropped trajectories. Final checkpoints match audited hashes
+and logs. Frozen execution sources and launch configs still match. Last-50
+mean approximate KL was 0.008836 / 0.008872; policy entropy 0.650464 / 0.632892
+(continue / chain_curriculum). These are health diagnostics, not win-rate proof.
+The configured and checkpoint-audited Adam LR was 0.00015 and Muon LR 0.00030.
+The upstream log rounds Adam LR to 0.0001; this is not evidence of an LR change.
+
+Full-run development evaluation (raw policy, no search)
+-------------------------------------------------------
+Stage                   Arm                  Wins/runs   Rate     Wilson95
+Shared parent baseline  parent                 3/512     0.59%    [0.20%,1.71%]
++10M validation         continue               4/256     1.56%    [0.61%,3.95%]
++10M validation         chain_curriculum       3/256     1.17%    [0.40%,3.39%]
+Final validation        continue              10/512     1.95%    [1.06%,3.56%]
+Final validation        chain_curriculum      12/512     2.34%    [1.35%,4.05%]
+Fresh confirmation      parent                14/2048    0.68%    [0.41%,1.14%]
+Fresh confirmation      chain_curriculum      38/2048    1.86%    [1.35%,2.54%]
+
+The declared final-validation rule selected chain_curriculum. Candidate and
+parent then received the same 2048 new confirmation seeds. Candidate-only
+wins: 35; parent-only wins: 11; shared wins: 3. Net improvement is 24/2048,
+or +1.171875 percentage points. Exact two-sided paired p = 0.000535585.
+This supports improved full-run performance of this frozen candidate over
+its parent on the confirmation distribution. The 1% planning target was met
+(38 wins, requirement 21); the 3% stretch and 30% course targets were not met.
+
+The final chain-versus-continue comparison is much less conclusive: 11 wins
+unique to chain, 9 unique to continue, 1 shared; exact paired p = 0.823803.
+A successful candidate-parent comparison does NOT establish the curriculum
+package's superiority over ordinary continuation. Continue has not received
+a 2048-run confirmation in this protocol. Do not compare its 512-run point
+estimate against the candidate's 2048-run point estimate as a paired test.
+Only one training seed was used. All sets are development data, not the course
+holdout. Repeated validation checkpoints must not be pooled as fresh games.
+
+Candidate checkpoint
+---------------------
+artifacts/eval-a10-round5-chain_curriculum-final/checkpoint.pt
+v2281; cumulative decisions 94,857,533; SHA256:
+0f9df9bd6184536fceb558fb9408a94ce5ee6de1e3af7c51ce36eeafedbe5f22
+The identical raw weights were used for confirmation. The live Windows/CPU
+integration task retains its previous frozen model; this review makes no swap.
+
+Curriculum evidence
+--------------------
+Metric                                Continue       Chain curriculum
+Actual accepted chain decision share   3.80%           15.30%
+Actual accepted second-only share      1.35%            2.20%
+Chain practice completed episodes      24,577           80,980
+Chain practice wins                       30              935
+Chain practice win rate                 0.122%           1.155%
+Sampled distinct chain state IDs        4,075            6,182
+
+These figures prove the intended exposure change occurred. Practice outcomes
+have different entry states and reseeds from full-run evaluation, and cannot
+be substituted for A10 win rates. State IDs differ when HP or deck state
+changes; they are not counts of independent source games. Both actor archives
+and exact learner-selected decision counts passed the recorded reconciliation.
+Actor-produced ends and learner-consumed episode summaries need not be equal:
+actors may finish episodes still queued when a bounded learner shuts down.
+
+Remaining full-run bottleneck (independent confirmation records)
+-----------------------------------------------------------------
+Metric                                      Parent       Candidate
+Reached first Act 3 Boss                    1034/2048      1213/2048
+Reached second Act 3 Boss                    330/2048       451/2048
+First-fight survival conditional on entry     31.91%         37.18%
+Second-fight wins conditional on entry         4.24%          8.43%
+Second-fight entry mean HP fraction           37.09%         40.56%
+Second-fight entry mean held potions           0.339          0.235
+
+The candidate improved both late Boss outcomes, but still lost 413 of its
+451 second-Boss encounters. Entry-state distributions/decks/routes differ;
+these conditional rates do not isolate combat skill or prove a particular
+resource-saving action. Even perfect second-Boss wins with all earlier
+outcomes held fixed would yield only 451/2048 = 22.02%, below 30%. Earlier
+survival and construction remain part of the objective.
+
+Supplementary telemetry defect found by this review
+----------------------------------------------------
+Both actor summaries report full-run wins (47 and 66) but zero run:second
+stage resource records. Successful full-run end events contain only a first
+stage. This is a real missing-observation bug, not evidence that second
+Bosses were absent from gameplay or training.
+
+The new curriculum_audit.observe full-run branch uses header[23] to distinguish
+Boss stages. The native header documents this as the chained-practice stage.
+The existing actor's actual full-run snapshot categorization instead checks
+previous Bosses in t.bosses. The telemetry branch therefore fails to identify
+the second Boss in full-run trajectories. The sampler's existing categorization
+and PPO/reward/action logic were not replaced by this telemetry code.
+
+Affected: supplemental training-full-run second-stage entry HP/potion records.
+Unaffected by this classification error: accepted chain-practice exposure,
+practice-stage records, source snapshot categorization, model updates, and
+independent evaluation outcomes/combats. The Boss analysis above uses the
+independent evaluator's recorded combat list, not the faulty telemetry branch.
+Missing full-run resource values must not be reconstructed as zero or silently
+claimed complete. Earlier automated audits checked accounting/closure but did
+not require successful full runs to contain a second-stage resource record;
+that is an explicit gap in their coverage.
+
+Before the next real GPU preflight, version a new telemetry-only patch that
+uses the full-run stage semantics, and add a regression that crosses both
+native full-run Boss entries (including a winning full-run end). Preserve
+Round5's runtime hashes/artifacts; do not silently edit its frozen source and
+claim historical verification still applies. A changed runtime requires fresh
+three-GPU preflight evidence. No hardcoded gameplay action rule is proposed.
+
+Next decision
+--------------
+Keep this candidate as the current best confirmed checkpoint, retain the
+ordinary continuation control, and review the next three-arm plan. Fix the
+telemetry coverage gap before collecting a new formal block. The prepared
+three-GPU driver remains CPU-tested only; its real throughput/memory smoke
+has not been run. This review does not automatically start the next round.

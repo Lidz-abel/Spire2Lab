@@ -1,0 +1,24 @@
+{
+  "id": "round5-curriculum-audit-v1",
+  "purpose": "observational metadata only; environment-flag gated",
+  "enable_env": "STSLAB_CURRICULUM_AUDIT=1",
+  "files": {
+    "python/sts2rl/actor.py": {
+      "before_sha256": "ab3f7a5f8724ba71442d8a4d6be30b800ba5b78745699fc10b2d92e4c25b7394",
+      "after_sha256": "73d172d440ce3c5a88fb83168b17372f2af6eccc1650155d24b92ba85ad2dcd9"
+    },
+    "python/sts2rl/curriculum.py": {
+      "before_sha256": "b37fde72d5ae33af69bec4b9423ae32d30e540a33a7cccf79d932dafd81a7970",
+      "after_sha256": "19a136725c063dfebbaaa697a0b6f8b2542e4fd61a1e89e81435d5006c2c9010"
+    },
+    "python/sts2rl/train.py": {
+      "before_sha256": "ca3e54df3f61e50a1c204072e68005fa1ac49768ac8dc9c386637585980862d5",
+      "after_sha256": "3fbe60a0e3d3e7eaae8cafddef70a053b68c1b0a5ff8c082867f038dd4c7fbc3"
+    },
+    "python/sts2rl/curriculum_audit.py": {
+      "before_sha256": null,
+      "after_sha256": "5af94c7847f4b29e7c4984ae294fb9dcb0912b479d1f5cb9299ebdee1d53f9aa"
+    }
+  },
+  "patch_sha256": "4f26e033c6a0d2db84477d14a7fb456a2b1558ac313dd1e10c65247632a0e115"
+}

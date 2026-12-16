@@ -1,0 +1,101 @@
+Offline Client Work: Requirement-by-Requirement Completion Audit
+===============================================================
+Date: 2026-12-01. Scope: the six offline tasks requested before the owner's
+consolidated Windows session. Offline delivery is complete; real-client
+acceptance and the first original-game Demo are not complete.
+
+1. Combat/rest bridge and public-state audit — OFFLINE COMPLETE
+Sources: LiveCapture.cs, EncoderContext.cs, LiveRest.cs, LivePotions.cs;
+pinned upstream encoder and native v0.114.0 API inspection.
+Evidence: check-015 compares 435 native frames, including 299 combat and
+7 rest decisions. The live CombatWon observer is checked independently of
+the upstream process-lifetime count. Game/catalog hashes and public v29
+configuration are enforced. The original references and training engine
+are unchanged. Native UI extraction/execution is reserved for live acceptance.
+
+2. Control and recovery — OFFLINE COMPLETE
+Sources: DecisionGate.cs, DispatchTracker.cs, ChoiceHistory.cs,
+CaptureWatchdog.cs, PolicyReply.cs, Entry.cs.
+Evidence: artifacts/client-offline-001/control-audit.json, 58 passing checks.
+Covers advice-only, explicit Step/Auto, stale/out-of-order/duplicate replies,
+state/run changes, invalid actions/model/mode, pause/reconnect authorization,
+parent/child native tasks, old-run faults, room-scoped failed-choice history,
+10-second dispatch and 30-second continuous-capture waiting bounds.
+Actual mouse/keyboard/controller delivery remains a Windows test.
+
+3. Nested selections — OFFLINE COMPLETE
+Sources: LiveSelection.cs and read-only SelectionContextTracker.cs.
+Evidence: check-015 has 33 native card-selection frames and 29 selection
+fixture/API checks. Candidates are independently built; source/prompt metadata
+is compared with the native task tracker. Six grid screens plus hand and
+choose-a-card paths, selection count, cancel/confirm and preview behavior
+are implemented. Tests do not instantiate native Godot screens.
+
+4. Rewards and full-run room adapters — OFFLINE COMPLETE
+Sources: LiveRewards.cs, LiveMap.cs, LiveEvents.cs, LiveShop.cs,
+LiveTreasure.cs, LiveRest.cs, LiveCapture.cs.
+Evidence: check-015 has 36 Rewards, 13 CardReward, 32 Map, 5 Event and 10 Shop
+frames in addition to combat/rest/selection. 35 flow fixture checks cover
+bundles, alternatives, relic callbacks, Crystal Sphere encoder parity/tools,
+full potion slots, purchase failure masks, reward attempts, repeated rest
+and inspected private API contracts. Native reward/Proceed callbacks own
+room, parent-event and act changes. No lifecycle reward method is substituted.
+Policy/default/UI origins remain distinct and all use the control gate.
+The natural test trajectory has no Treasure, Bundle or Minigame policy frame;
+fixtures provide narrower evidence for those branches. Generic relic overlays
+reuse Treasure encoding; separate training coverage is unproven. Exact native
+signals, transition timing, all rare branches and autonomous client completion
+are explicitly pending in the consolidated acceptance checklist.
+
+5. Diagnostics, protocol, latency and replay — OFFLINE COMPLETE
+Sources: Entry.cs logging, policy_service.py, client_http_memory.py,
+check_client_bridge.py, analyze_client_session.py.
+Evidence: check-015 audit and trace-replay-audit.json. 435 requests pass the
+production HTTP handler in memory and match upstream greedy inference;
+435 saved observations reproduce the recorded frozen-model action. Eight
+negative request cases pass. Diagnostics report session/hash/source identity,
+state/action associations, stale/duplicate dispatch, failure/pause events
+and separately bounded timings. Eight diagnostic test cases are included
+in the final 55 passing Python tests. Synthetic traces are labeled headless
+fixtures and contain no fabricated original-game execution evidence.
+Sockets are unavailable here. Memory-handler latency cannot prove TCP/SSH
+or client latency; native Task duration is not animation completion.
+
+6. Frozen package, scripts, guide and checklist — OFFLINE COMPLETE
+Deliverable: artifacts/client-package-003/sts-lab-client-prototype.zip.
+ZIP SHA256: 3b1b08134ee90e9c832f614f303dd4b29d147f1813aae5743aac69f5f580fc5a
+Mod SHA256: bc89bfb1491bc3647051cae2fd16f624472db49fabc01753194858e1340ef3bf
+Model SHA256: c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588
+Evidence: package-audit.json verifies the 18-file archive, CRC, complete file
+hash manifest, required deliverables, catalog/config correspondence and exact
+validated Mod/model identity. Seven package-verifier regression tests cover
+corruption, omissions, unlisted contents, identity mismatch, forbidden game
+binary and path traversal. The old -002 ZIP is unchanged.
+
+Included: new Mod 0.2.0, three catalogs including no_downside_relics.txt,
+configuration, notices/licenses, Windows installer (-WhatIf and backup),
+offline/online checker, SSH tunnel helper, common verification functions,
+README.txt, ACCEPTANCE.txt and OFFLINE-VALIDATION.json.
+PowerShell is not installed in this Linux environment: scripts were reviewed
+and packaged, not executed. Their Windows execution is deliberately in the
+owner's pending acceptance scope. No game DLLs, model weights, credentials,
+private API dumps, caches or raw experiment outputs are in the archive.
+
+Final evidence inventory
+-------------------------
+artifacts/client-bridge-check-015/audit.json
+artifacts/client-bridge-check-015/trace-replay-audit.json
+artifacts/client-offline-001/control-audit.json
+artifacts/client-offline-001/python-tests.log
+artifacts/client-offline-001/build.log
+artifacts/client-offline-001/probe-build.log
+artifacts/client-offline-001/frozen-identities-final.json
+artifacts/client-package-003/build.log
+artifacts/client-package-003/package-audit.json
+artifacts/client-package-003/manifest.json
+
+These artifacts retain failed intermediate attempts separately. The final
+Mod/probe/package builds pass; only the pre-existing source-linked Events.cs
+nullable warning remains. No Windows installation or persistent server service
+was started by this offline work. See live-client-integration-task.txt for
+the next session and client-acceptance-checklist.txt for every pending item.

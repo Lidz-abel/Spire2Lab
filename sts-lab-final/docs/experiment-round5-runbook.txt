@@ -1,0 +1,150 @@
+Round 5 execution and recovery
+==============================
+Date: 2026-12-01, Asia/Shanghai.
+Current phase: COMPLETED at 2026-12-01 20:01:54 Beijing.
+Final results and an identified supplementary telemetry defect are documented
+in experiment-round5-results.txt; historical launch evidence is retained below.
+The launch-audit.json, when present, records the verified formal start and ETA.
+
+Purpose and fixed scope
+-----------------------
+Compare ordinary continuation against the chain-curriculum package from the
+same raw v1975 parent (74,794,646 decisions). Each arm adds at least 20M
+accepted decisions, ending at a complete update above 94,794,646. Two
+independent single-GPU PPO learners; no DDP. Logical CUDA 0/1 train, CUDA 2
+evaluates serially. Each learner uses 2 actors with 16 environments each.
+No new hardcoded gameplay decisions, reward changes, HP/potion injections,
+search or diagnostic-state imports. See experiment-round5-plan.txt for the
+complete allocation and preregistered development evaluation protocol.
+
+Entrypoints and evidence
+-------------------------
+Plan: configs/ironclad-round5-plan.json.
+Instrumentation: patches/round5/manifest.json and observational.patch;
+source module patches/round5/curriculum_audit.py, installed in local runtime.
+Original local files: artifacts/round5-instrumentation-before/.
+Frozen upstream references and round4 execution scripts remain unchanged.
+Enable instrumentation with STSLAB_CURRICULUM_AUDIT=1; the formal wrapper
+sets this for all children. The original observation, reward and optimizer
+logic remains intact. The extra trajectory dictionaries are telemetry only.
+
+scripts/check_curriculum_audit.py:
+  Pool insertion/eviction, state/deck deduplication, training-only origins,
+  unchanged sampler selections/RNG, stage lifecycle, learner accepted-index
+  reconciliation, and paired native observations/frozen-model outputs.
+  Passed 380 real decision comparisons across two new test-only seeds.
+  This is a tested scope, not exhaustive equivalence for every game state.
+  The initial checker attempt used an incorrect Obs.win accessor; the checker
+  was corrected to Obs.victory and rerun. Attempt logs remain preserved.
+
+scripts/preflight_round5.py:
+  Two simultaneous isolated eight-update resumes, exact checkpoint optimizer
+  LR/counter/finite checks, updated weights, actor/learner provenance and
+  shutdown closure; machine resource samples and effective throughput.
+  Smoke weights never replace the formal shared parent.
+  Evidence: artifacts/a10-round5-preflight/{status,audit}.json.
+
+scripts/summarize_experiment.py --name a10-round5
+  --parent-plan configs/ironclad-round5-plan.json --baseline-only
+  Validates the new 512-seed frozen parent evaluation; 3/512 wins, Wilson95
+  [0.199%, 1.708%]. It is development validation, not the final course holdout.
+  Baseline evidence: artifacts/eval-a10-round5-baseline/audit.json.
+
+scripts/run_experiment.py --name a10-round5
+  --parent-plan configs/ironclad-round5-plan.json --prepare
+  Requires passed eight-update preflight, matching baseline/parent/engine,
+  unchanged runtime hashes and a new experiment name. Prepares once, then
+  executes long_run.py, coverage reconciliation, final audit and summary.
+  It refuses duplicate execution; never blindly relaunch an existing job.
+  The prepared driver and execution wrapper freeze their source identities.
+
+Formal tmux session: sts-a10-round5.
+Inspect: tmux attach -t sts-a10-round5; detach with Ctrl-b then d.
+Driver log: artifacts/a10-round5/driver.console.log.
+Wrapper log: artifacts/a10-round5-wrapper.console.log.
+Status: artifacts/a10-round5/status.json and execution.json.
+Live audit: scripts/inspect_long_run.py --name a10-round5.
+Check actual processes before interpreting an old status file or restarting.
+A disappeared client connection does not terminate tmux training.
+
+Observability and interpretation
+--------------------------------
+Each run has curriculum-audit/actor-{rank}.jsonl, actor summaries, compressed
+training-only snapshot archives, and accepted-v{version}.jsonl.gz. Accepted
+files identify the episode and source for selected PPO decisions; their
+counts reconcile to actual update increments, excluding discarded samples.
+Actor starts, completed episodes and shutdown-aborted episodes are distinct.
+Snapshot/state identity and source-episode identity are distinct; deck IDs
+canonicalize card order. Actor summaries are per actor and cannot simply be
+summed to claim globally unique states. Final audits deduplicate across actors.
+The existing learner lag statistics remain the per-update policy-age metric;
+episode and source policy versions are recorded in actor provenance.
+
+Read-only dashboard: http://127.0.0.1:8765 (forward the port for remote use).
+Select a10-round5-continue and a10-round5-chain_curriculum for comparison.
+It displays exact accepted chain/second-fight fractions and cumulative source
+coverage, actor pool sizes/repeat counts, and recent-window stage resources
+and practice outcome curves, alongside losses, KL, entropy, LRs, resource
+usage and independent evaluations. Stage curves are window averages, not
+whole-run win-rate estimates. The browser test rendered real smoke data,
+compared both arms, and checked finite SVGs and desktop/mobile layout.
+Evidence: artifacts/round5-monitor-validation.json and round5-monitor-desktop.png.
+
+Automatic review and evaluation
+--------------------------------
+At +2M each: reconcile source records and actual learner exposure. The
+coverage report flags <4% chain exposure for review; this is a diagnostic
+warning, not a policy rule or automatic parameter change. Provenance errors
+request a controlled stop. Frozen mid-run settings are not silently retuned.
+At +10M: each receives 256 paired development runs.
+At +20M: each frozen final receives 512 paired development runs. Choose by
+whole-run wins, tie to continue; if both zero, record skipped confirmation.
+Otherwise candidate and parent each receive 2048 new paired confirmation
+seeds. Report Wilson95 and the exact paired comparison. The 1% target needs
+21/2048 wins, not round4's 11/1024. No repeated confirmation batches to chase
+significance. No automatic next training block after this experiment.
+
+A 6-hour training limit plus 2-hour evaluation reserve bounds the process.
+Missing the decision target is incomplete, even if the time cap was obeyed.
+Nonfinite updates, stuck episodes, source mismatch and resource/process
+failures preserve evidence and require review. Final completion requires
+actual finished budgets, checkpoint and evaluation integrity, curriculum
+reconciliation, and successful final audit/summary stages.
+
+Recovery and separation from live integration
+----------------------------------------------
+Do not run --prepare again for an existing directory. Read execution/status,
+check tmux and actual PIDs, inspect the failed stage log, and retain existing
+artifacts. Resolve the concrete fault before deciding whether a fresh named
+phase or a manual audit is appropriate. Do not overwrite completed evidence.
+The Windows live-client integration task, its CPU policy service and frozen
+client model are separate and are not switched by this experiment.
+
+Preflight completion: both arms completed eight real updates, zero stuck/NaN/
+stale steps, and closed their actor streams and gzip archives. Each actor
+explicitly recorded its remaining active episodes as aborted at shutdown.
+Effective SPS excluding first update: continue 1231, chain_curriculum 1208.
+Sampled whole-machine RAM maximum 46.78 GiB; physical GPU 1/2 maximum
+17.83/17.02 GiB. These are sampled values, not instantaneous peaks.
+
+Verified formal launch
+-----------------------
+Started 2026-12-01 13:58:42 Asia/Shanghai in tmux sts-a10-round5.
+Both learners completed at least three actual updates; each has 32 native
+engine processes. New finite checkpoints and optimizer progress were verified
+against the shared parent, including changed model parameters. Curriculum
+source/accepted-step reconciliation and live dashboard endpoints passed.
+Training is running, not completed; later outcome audits remain scheduled.
+
+Initial measured ETA (not a guarantee):
+  Training: 2026-12-01 approximately 18:05-19:10 Beijing.
+  All final/confirmation evaluations: approximately 19:15-20:40 Beijing.
+  Training cap: 19:58:42; combined evaluation cap: 21:58:42.
+These ranges use initial formal steady throughput and a final evaluation
+allowance. Re-estimate if subsequent throughput changes. Reaching a time cap
+without the full decision/evaluation budget must be reported incomplete.
+
+Authoritative launch evidence: artifacts/a10-round5/launch-audit.json.
+Resource and short-run evidence are not upper bounds on memory as pools fill.
+Telemetry can affect asynchronous timing; paired fixed-case action equality
+does not claim identical complete asynchronous training trajectories.

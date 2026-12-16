@@ -1,0 +1,101 @@
+Consolidated Windows Acceptance — STS Lab Mod 0.3.0
+==================================================
+Prepared 2026-12-16. All live items below are initially NOT TESTED.
+Run this session after offline package delivery, with the owner present.
+Record PASS / FAIL / NOT TESTED for each item and preserve failures first.
+
+Session identity
+----------------
+Actual date/time and timezone:
+Package ZIP SHA256 and Mod SHA256:
+Frozen model SHA256 (must match manifest):
+Game version/assembly hash:
+Run seed, difficulty (target A10), character (Ironclad), single player:
+Windows/game installation, recording method, logs location:
+Known other Mods disabled:
+
+1. Installation and connection
+-------------------------------
+[ ] Verify archive hash; Install -WhatIf changes no files.
+[ ] Install verifies game and file hashes. Any old Mod is backed up outside mods/.
+[ ] Offline installation check passes. Game files and saves remain intact.
+[ ] SSH tunnel and online check pass with matching ready CPU v29 and default Fast.
+[ ] Mod loads and panel appears in a new disposable run without startup errors.
+[ ] Retain health-check JSON, package manifest and screenshot.
+
+Optional search checks on a fresh A10 run
+------------------------------------------
+[ ] A direct-only service keeps the Fast button disabled. With --enable-search
+    and the matching checkpoint, Refresh makes the mode button available.
+[ ] Starting at the first decision, use Step or Auto to retain a complete
+    action prefix. Switch between Fast, Balanced (2 s) and Deep (5 s).
+[ ] Mode changes pause Auto. No response from the previous mode executes.
+[ ] Record a searched recommendation and its simulation count. Confirm the
+    chosen action, target and fallback reason where applicable in the log.
+[ ] Manual play at a model decision invalidates the prefix. The next search
+    request receives fresh Fast advice with a missing_context indication.
+[ ] A new run clears the previous prefix. Distinguish service time from
+    network time and preserve any timeout or mismatch evidence.
+
+2. Advice and control
+---------------------
+[ ] Advice shows a legal card/action and target without executing it.
+[ ] Step executes exactly one decision; new advice reflects the resulting state.
+[ ] Auto crosses several player actions/enemy turns without premature dispatch.
+[ ] Mouse, keyboard and available controller input pause Auto, including during
+    pending inference. Panel controls and F8 behave as documented.
+[ ] Manual input changes the state; the previous recommendation never executes.
+[ ] Pause then explicit resume obtains fresh advice; no queued duplicate action.
+[ ] Break the SSH tunnel while inference is pending. No stale action executes.
+[ ] Restore the tunnel; advice recovers and Auto stays off until explicitly enabled.
+[ ] Unknown overlay/tutorial or failure pauses clearly; manual recovery and a
+    fresh request work. Do not count manual completion as an automated pass.
+
+3. Nested decisions
+--------------------
+[ ] A combat action awaiting hand selection allows child choices and completes.
+[ ] Deck/grid selection identifies exact models even outside the scroll viewport.
+[ ] Upgrade/enchant/transform previews and confirmation choose the intended card.
+[ ] Optional cancellation, minimum/maximum choices and selected-card exclusion work.
+[ ] Repeatedly clicking Step or refreshing does not repeat a pending native action.
+
+4. Full-run decision coverage
+-----------------------------
+[ ] Reward list: claim/skip and explicit protocol-default gold/relic collection.
+[ ] Card reward alternatives: correct offer/skip/other-option mapping.
+[ ] Bundles: all visible cards are represented, correct bundle preview/confirmation.
+[ ] Full potion slots: unavailable reward/shop potions remain visible; correct
+    discard slot permits the next claim/purchase without a wrong-slot action.
+[ ] Map: correct reachable node chosen; manually opening the inspection map does
+    not cause travel. Animation/travel does not redispatch an old node.
+[ ] Rest: initial choice, nested upgrade, repeat choice when allowed, departure.
+[ ] Events: normal/locked choices, ancient dialogue; Crystal Sphere tools/cells.
+[ ] Shop: opening, affordability, purchase, removal/cancel, failure suppression,
+    re-enabled alternatives after success, leaving; fake merchant if encountered.
+[ ] Treasure: opening, delayed skip, relic choice/default, empty chest and proceed.
+[ ] Generic relic-choice overlay: correct visible offers and optional skip.
+[ ] Reward-to-map and event-combat-return-to-event work without manual intervention.
+[ ] Boss rewards advance to the next act; final victory/defeat pauses control.
+[ ] Starting a new run clears authorization; the previous run cannot trigger actions.
+
+Not every branch must appear in one natural run. Mark unvisited branches
+NOT TESTED and use reproducible saved scenarios or later consolidated sessions.
+Do not promote unvisited features to PASS based solely on offline fixtures.
+Record every manual action/fallback during the attempted autonomous segment.
+
+5. Evidence, diagnosis and demonstration
+----------------------------------------
+[ ] Save a short original-client recording covering advice, Step, bounded Auto,
+    interruption/recovery and an out-of-combat decision.
+[ ] Save client JSONL, health report, manifest, seed, relevant service log excerpt
+    and screenshots. Reproduce and record wrong targets/duplicates before fixing.
+[ ] Analyze trace consistency and replay recorded recommendations with the exact
+    frozen checkpoint. Keep faults and pauses visible in the report.
+[ ] Report inference, HTTP round-trip and native-task timings separately.
+[ ] Open the training dashboard and connect its curves/evaluation to an actual
+    experiment. Integration success is not a measured win-rate improvement.
+[ ] Record remaining gaps and next actions. First demo requires the flow in
+    docs/first-demo-acceptance.txt; report actual dates, not planned completion.
+
+If a functional check fails, pause Auto and preserve its evidence. Fix that
+failure before running unrelated acceptance scenarios against the broken build.

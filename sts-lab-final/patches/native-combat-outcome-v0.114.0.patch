@@ -1,0 +1,60 @@
+--- a/engine/Sts2Headless/Engine/RunSession.cs
++++ b/engine/Sts2Headless/Engine/RunSession.cs
+@@ -161,7 +161,24 @@
+ 
+     // v0.113.0 起选牌器挂在每局的 RunManager.CardSelectorStack 上（每个玩家一个栈），原来的全局 CardSelectCmd.PushSelector 没了；
+     // 照游戏 AutoSlayer 的做法用静态的 SetTestSelector：玩家的栈为空时用它，游戏自己压的（低语耳环自动打牌）照旧在上面
+-    RunSession() => _selectorScope = MegaCrit.Sts2.Core.CardSelection.CardSelectorStack.SetTestSelector(Selector);
++    // Native ProcessPendingLoss can commit a loss after Feed has raised a dead
++    // player's HP again. Preserve the native event outcome, not the later HP.
++    // In v0.114.0 a win emits CombatWon then CombatEnded; committed loss emits
++    // CombatEnded alone. Observe both before setup, including opening deaths.
++    bool _wonCurrentCombat;
++    bool _combatLost;
++
++    RunSession()
++    {
++        _selectorScope = MegaCrit.Sts2.Core.CardSelection.CardSelectorStack.SetTestSelector(Selector);
++        CombatManager.Instance.CombatBegan += OnCombatBegan;
++        CombatManager.Instance.CombatWon += OnCombatWon;
++        CombatManager.Instance.CombatEnded += OnCombatEnded;
++    }
++
++    void OnCombatBegan(CombatState _) => _wonCurrentCombat = false;
++    void OnCombatWon(CombatRoom _) => _wonCurrentCombat = true;
++    void OnCombatEnded(CombatRoom _) { if (!_wonCurrentCombat) _combatLost = true; }
+ 
+     /// <summary>战斗模式：只打一场，战斗结束即结束。</summary>
+     public bool CombatOnly { get; private set; }
+@@ -327,6 +344,9 @@
+ 
+     public void Dispose()
+     {
++        CombatManager.Instance.CombatBegan -= OnCombatBegan;
++        CombatManager.Instance.CombatWon -= OnCombatWon;
++        CombatManager.Instance.CombatEnded -= OnCombatEnded;
+         RunManager.Instance.RestSiteSynchronizer.AfterPlayerOptionChosen -= OnRestOptionChosen;
+         _uiFlows?.Dispose();
+         _selectorScope.Dispose();
+@@ -342,10 +362,10 @@
+     public static RunState State => RunManager.Instance.DebugOnlyGetState()!;
+     static Player Me => State.Players[0];
+ 
+-    public bool IsOver => State.IsGameOver || (CombatOnly && !CombatManager.Instance.IsInProgress);
++    public bool IsOver => _combatLost || State.IsGameOver || (CombatOnly && !CombatManager.Instance.IsInProgress);
+     /// <summary>整局模式：通关；战斗模式：赢下这场战斗。战斗模式里限时假人（BattlewornDummyEventEncounter）到时间逃走不算赢：
+     /// 战斗也结束了、玩家也活着，但事件的目标没达成，游戏走失败分支（第十三份外部评审，决策记录 206）。别的遭遇里敌人逃走不在此列</summary>
+-    public bool IsVictory => CombatOnly ? IsOver && !Me.Creature.IsDead && !DummyTimedOut() : State.IsGameOver && GameShim.LastRunVictory == true;
++    public bool IsVictory => !_combatLost && (CombatOnly ? IsOver && !Me.Creature.IsDead && !DummyTimedOut() : State.IsGameOver && GameShim.LastRunVictory == true);
+ 
+     static bool DummyTimedOut()
+     {
+@@ -399,7 +419,7 @@
+             return new Decision(DecisionKind.Stuck) { Context = "战斗中但不在出牌阶段（战斗停在正在开始）" };
+         // 连打：这一场打赢了、还有下一场，就带着当前的玩家状态进下一场（不领这场的奖励）
+         // 血量为 0 但还没判死（同归于尽、结算还没跑完）时不算打赢
+-        if (CombatOnly && _nextEncounter != null && !CombatManager.Instance.IsInProgress && !Me.Creature.IsDead && Me.Creature.CurrentHp > 0 && !s.IsGameOver)
++        if (CombatOnly && !_combatLost && _nextEncounter != null && !CombatManager.Instance.IsInProgress && !Me.Creature.IsDead && Me.Creature.CurrentHp > 0 && !s.IsGameOver)
+         {
+             var enc = ModelDb.GetById<EncounterModel>(new ModelId("ENCOUNTER", _nextEncounter.Replace("ENCOUNTER.", "")));
+             _nextEncounter = null; Stage++;

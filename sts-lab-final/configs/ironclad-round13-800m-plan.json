@@ -1,0 +1,29 @@
+{
+  "experiment": "R13 single-GPU Ironclad A10 continuation to 800 million cumulative decisions",
+  "gpu_uuid": "GPU-00000000-0000-4000-8000-000000000003",
+  "parent_checkpoint": "runs/a10-round12-boss40-block2/snapshot-final.pt",
+  "parent_sha256": "205cb73fe540b4710012b70afbe13908534c4d573891c4e33ca9bf00a2db5601",
+  "blocks": 19,
+  "added_steps_per_block": 20000000,
+  "block_targets": [
+    455405415, 475405415, 495405415, 515405415, 535405415, 555405415, 575405415, 600000000,
+    620000000, 640000000, 660000000, 680000000, 700000000, 720000000, 740000000, 750000000,
+    770000000, 790000000, 800000000
+  ],
+  "ema_milestones": [600000000, 750000000, 800000000],
+  "curriculum_review_target": 750000000,
+  "stop_on_deterioration": false,
+  "wait_for_gpu": true,
+  "shared_gpu_min_free_mib": 16384,
+  "train_hours_per_block": 12,
+  "validation_runs": 512,
+  "confirmation_runs": 2048,
+  "training_seed": 13080,
+  "training_overrides": {
+    "actors": 3, "envs_per_actor": 16,
+    "lr": 0.000075, "muon_lr": 0.00015, "batch_steps": 131072,
+    "run_fraction": 0.50, "second_boss_share": 0.40
+  },
+  "full_curriculum_audit": false,
+  "selection": "Score the raw and EMA v7475 baselines on the same 512 fresh development seeds at the first training boundary. Use the better baseline weight type for routine evaluations, score both at three absolute milestones, retain the best development checkpoint and confirm against frozen raw v7475 on 2048 independent paired seeds."
+}

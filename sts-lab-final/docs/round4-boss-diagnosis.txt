@@ -1,0 +1,214 @@
+Round 4: Act 3 boss-chain diagnosis
+==================================
+Date: 2026-12-01, Asia/Shanghai.
+Scope: frozen development evidence, reconstructed states and controlled
+diagnostic rollouts. No training, policy override or game-rule change.
+User constraint: no hardcoded gameplay decision rules. Improvements must
+come from learned policies or generic search over legal actions. The forced
+defensive actions below are historical offline interventions, not a runtime
+policy or demonstrations to be added to training.
+
+Findings and confidence
+-----------------------
+1. Second-Boss entry resources are a major constraint in the tested states.
+   This has both observational evidence and a controlled HP/potion test.
+   It does not prove that conserving those resources was achievable during
+   the first fight, or that artificial HP bonuses would improve RL training.
+2. Successful chain experience is extremely sparse in the current curriculum.
+   Nominal boss_chain_share=1.0 substantially overstates the overall training
+   exposure if interpreted without its conditional sampling stages.
+3. Some selected local combat decisions lose avoidable HP, but a blanket
+   defensive rule also fails. A native same-RNG counterexample demonstrates
+   why learning/search must account for full card, relic and enemy effects.
+4. The small matched-state study does not establish better late-game combat
+   from the candidate policy. Its full-run improvement plausibly includes
+   better decks/resources/routes; the study does not isolate their causes.
+5. Merely switching the policy mode embedding does not resolve the bottleneck
+   in this test. Snapshot diversity and curriculum calibration remain open.
+
+Evidence and provenance
+-----------------------
+Primary output directory: artifacts/a10-round4/boss-diagnosis/
+  observational.json          Existing replays, encounter groups and training logs
+  exam.json                   Frozen diagnostic cases and selection provenance
+  interventions.json          Nine paired transplant tests and limitations
+  transplant-reset-audit.json Actual reset HP/resource checks and context caveat
+  defense-probe/results.json  Eight native one-turn counterfactual comparisons
+  defense-probe/negative-case-trace.json  Mechanism trace for the harmful defense
+  audit.json                  Completion, identities, counts and source checks
+
+Implementation:
+  scripts/diagnose_round4_bosses.py describe / prepare / run
+  probes/round4_defense_probe.py
+The run/prepare commands refuse to overwrite existing completed exam/tests.
+The initial preparation rejected a snapshot whose empty potion field was
+omitted by serialization. The reader now treats missing potions as empty;
+the original error log is preserved. All 36 reconstructed second-Boss cases
+subsequently passed pre-entry and entry observation/action-list checks.
+
+Parent: v1669, SHA256
+c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588
+Candidate: lower_noise v1975, SHA256
+73688a6b1949ad25ea5f1665fcd56eb4b9787211188e1d046fdaf9d9b850740a
+Engine: native-combat-outcome fix, SHA256
+3773be85f2de694220e2e2d24a9f43f64ef7437b559df555c67d723d3389fd7a
+
+Observational diagnosis
+-----------------------
+The two original confirmation sets contain 1,024 runs each. All 845 runs
+that reached the first Act 3 Boss were inspected as recorded replays:
+284 parent and 561 candidate runs. Replay headers and decision counts match.
+The candidate reached the second Boss 168 times and won 5 times.
+
+Second-Boss entry HP       Candidate encounters     Wins
+Below 25%                 56                       0
+25% to below 50%          79                       0
+50% to below 75%          22                       1
+75% or higher             11                       4
+
+The 168 candidate first-fight survivors started that first fight at a mean
+96.0% HP with 2.11 potions, and entered the second at 34.5% HP with 0.25
+potions. Compare these matched survivors, not all first-fight entrants, when
+describing resource carryover. Of the second-fight entrants, 132/168 had no
+potions. These associations alone do not prove a resource-saving policy.
+
+Candidate first-fight survival by encounter, aggregating the two possible
+following Bosses:
+  Aeonglass: 87/197 (44.2%)
+  Queen: 40/183 (21.9%)
+  Test Subject: 41/181 (22.7%)
+The first fight also remains difficult; improving only the second fight
+cannot eliminate the 393 first-Boss losses in this confirmation set.
+
+Resource sensitivity on matched second-Boss states
+-------------------------------------------------
+Selection: 12 candidate-generated states per second-Boss encounter, ranked
+by a hash of the original seed, without selecting by win/loss or model score.
+Each of 36 states has two new diagnostic reseeds. The original action prefix
+was replayed to the last noncombat decision before the second Boss, and its
+player snapshot exported. All 36 original transplant HP values match the
+recorded full-run entry HP. Original RNG is not exported into transplants.
+
+Policy / artificial intervention       Wins / 72    Rate
+Parent, original resources             3            4.2%
+Candidate, original resources          2            2.8%
+Candidate, HP restored to maximum      31           43.1%
+Candidate, first-fight potions restored 6           8.3%
+Candidate, both resources restored     39           54.2%
+Candidate, original / combat mode      2            2.8%
+
+HP restoration changes current_hp only, not max_hp, deck or relics. Potion
+restoration replaces the held potions with those held before the first Boss;
+it is not a recommendation to obtain particular potions. Paired new seeds
+and policy weights are held fixed across the resource interventions.
+
+The HP change converts 29 losses into wins without losing either original
+win; the combined intervention converts 37. This supports a strong resource
+constraint on this selected diagnostic distribution. The model still loses
+33/72 fights even with both resources restored, so resources are not the
+whole explanation.
+
+IMPORTANT: these are artificial combat-transplant results, not full-run win
+rates. Transplants start at floor 1 rather than the original floor 49; mode
+is forced to the usual full-run policy embedding, but other context still
+differs. The two reseeds share the same snapshot, so trial-level paired
+p-values in the JSON are descriptive, not independent-sample population
+claims. No modified snapshots or their outcomes are inserted into training.
+
+Matched-state combat-policy comparison
+--------------------------------------
+Chain states: two seed-hash-selected snapshots per ordered Boss pair from
+each policy's confirmation set, 24 snapshots in total, two reseeds each.
+
+Policy                 First fight wins / 48     Chain wins / 48
+Parent                 13                       0
+Candidate              10                       0
+Candidate/combat mode  12                       1
+
+On the 12 parent-generated states, parent and candidate each win the first
+fight 2/24 times. On the 12 candidate-generated states, parent wins 11/24 and
+candidate 8/24. Candidate-generated states appear easier for either policy
+in this small exam; pure combat-policy improvement is not demonstrated.
+This motivates separating combat from construction/resource quality in the
+next experiment, rather than attributing the full-run gain to combat alone.
+Mode switching yields only one chain win and no second-fight improvement;
+it is not evidence for deploying a mode override.
+
+Native action counterfactuals: why fixed rules are inappropriate
+--------------------------------------------------------------
+Replay flags found 273 first-fight and 72 second-fight end-turn decisions
+with a legal block card and predicted HP loss. These counts are observations,
+not counts of proven bad actions. A deliberately selected eight-case probe
+compared the recorded end turn with playing one offered block card and then
+ending the turn. Both branches restore the identical native state and RNG;
+the original branch was repeated and matched in every case.
+
+HP saved by the alternative on the next turn:
+  +11, +8, -10, +1, +3, +4, +18, 0.
+Six cases reduce immediate loss, one is unchanged, one is worse. Eventual
+victory was not tested, and the selected cases are not a random benchmark.
+
+The harmful case is STSLAB_R4_CONFIRM_0007, step 537, Aeonglass turn 7.
+The extra Defend produces a Wither card through Withering Presence. The
+root also has Orichalcum: ending with zero block provides its block, while
+playing Defend changes that interaction. The recorded before/after preview
+changes expected loss from 20 to 30; actual next-turn HP changes from 11 to
+1. The hand trace confirms the new Wither. Local game localization confirms
+the power's every-six-cards trigger, Wither's end-turn damage, and Orichalcum's
+zero-block condition. This is evidence against a universal defensive rule.
+
+Curriculum and observability audit
+---------------------------------
+With pools available, the configured chance of selecting a chain among
+practice resets is approximately:
+  boss_fraction .30 * act3 .40 * (1-second_share .30)
+    * (1-probe_share .30) * chain_share 1.0 = 5.88%.
+This is a reset-selection probability, not a fraction of learner decisions.
+Actual whole-round chain fresh-decision fractions:
+  continue: 3.716%, 18/23,847 chain-practice wins.
+  lower_noise: 3.566%, 21/24,687 chain-practice wins.
+Candidate last approximately 5M: 3.64%, 7/6,057 wins.
+
+Each actor owns its own in-memory pools with capacity 256 per category.
+Pools are recreated on actor start and are not checkpointed. room_log and
+run_replay_frac were both zero; boss_pq rows contain score/outcome/version
+but no snapshot ID. Actual unique training snapshots and replay frequencies
+cannot be reconstructed from the saved logs. Pool capacity alone cannot
+establish diversity. Curriculum episode totals and boss_pq counts differ
+slightly because actor logs include trajectories outside accepted learner
+updates; do not treat the two sources as an identical sample set.
+
+The potential sampler uses upstream PHAT_QUANTILES calibrated on a different,
+older model. No local calibration for this checkpoint has been established.
+Among sampled candidate boss_pq rows, 19 of 21 wins fall in the top score
+quintile; this is not a calibration of pool selection probabilities because
+scores come from changing versions and were already sampled. Test uniform
+or locally calibrated selection on training-only states before claiming the
+inherited potential weighting is appropriate or harmful.
+
+Upstream comparison and next direction
+--------------------------------------
+Source: references/AlphaDefect-Public/zh/铁甲战士决策记录.md, fixed commit
+f77831b6ea77b8ece32daf1912154ae081da875c. Item 7 (line 465) introduced
+the same LR/batch reduction after approximately 33%-35% full-run win rate,
+not at our near-zero stage. Its settings are an experimental reference,
+not evidence that we should immediately take another reduction step.
+Item 25 (line 985) rolled back a separate fixed bonus-HP training experiment
+after its standard-difficulty evaluation failed to improve. Our diagnostic
+HP result therefore must not be read as justification for permanent HP boosts.
+
+Priority for the next bounded RL experiment:
+  1. Record training-only snapshot IDs, source seeds, pool coverage, sample
+     frequencies, actual fresh-decision shares and chain-stage resources.
+  2. Compare straightforward continuation with a curriculum that provides
+     more diverse, attainable chain/second-fight experience; retain normal
+     full runs and lower-act coverage. Specify any difficulty schedule and
+     assess on unmodified A10 rules before accepting it.
+  3. Improve long-horizon resource learning and test locally calibrated versus
+     uniform sampling; do not substitute card/monster-specific action rules.
+  4. If adding search, use a generic legal-action search and learned evaluation,
+     with independent full-run assessment and a fixed thinking budget.
+
+No training was launched and no heuristic was deployed. These evaluated
+snapshots remain diagnostic-only. A next-round configuration remains to be
+specified using this evidence.

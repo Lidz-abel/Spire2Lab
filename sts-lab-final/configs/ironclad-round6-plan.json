@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "status": "ready",
+  "parent": {
+    "checkpoint": "artifacts/eval-a10-round5-chain_curriculum-final/checkpoint.pt",
+    "sha256": "0f9df9bd6184536fceb558fb9408a94ce5ee6de1e3af7c51ce36eeafedbe5f22",
+    "version": 2281,
+    "total_steps": 94857533
+  },
+  "arms": [
+    {
+      "name": "continue",
+      "device": "cuda:0",
+      "seed": 606,
+      "overrides": {}
+    },
+    {
+      "name": "chain_heavy",
+      "device": "cuda:1",
+      "seed": 606,
+      "overrides": {
+        "run_fraction": 0.375,
+        "boss_fraction": 0.65,
+        "boss_act_probs": [
+          0.1,
+          0.2,
+          0.7
+        ],
+        "act1_fraction": 0.05,
+        "act2_fraction": 0.17,
+        "act3_fraction": 0.08,
+        "mix_fraction": 0.05,
+        "probe_share": 0.05,
+        "second_boss_share": 0.25,
+        "snapshot_pool": 2048
+      }
+    },
+    {
+      "name": "long_horizon",
+      "device": "cuda:2",
+      "seed": 606,
+      "overrides": {
+        "run_fraction": 0.625,
+        "lam": 0.98,
+        "macro_lam": 0.98,
+        "run_segment_steps": 128,
+        "victory_reward": 4.0
+      }
+    }
+  ],
+  "tie_break_order": [
+    "continue",
+    "chain_heavy",
+    "long_horizon"
+  ],
+  "actors_per_arm": 2,
+  "envs_per_actor": 16,
+  "added_steps": 20000000,
+  "milestones_added": [
+    10000000
+  ],
+  "baseline_runs": 512,
+  "milestone_runs": 256,
+  "final_runs": 512,
+  "confirmation_runs": 2048,
+  "target_win_rate": 0.05,
+  "train_hours": 8,
+  "eval_hours": 3,
+  "smoke_hours": 0.5,
+  "note": "User authorized tmux launch on 2026-12-02. Ready means frozen configuration eligible for real smoke/baseline; formal prepare requires both passed matching audits. Three independent PPO arms, +20M each, 8h training cap and 3h evaluation reserve. No evaluation-state training or hardcoded actions.",
+  "diagnostic_plan": {
+    "matched_cases": {
+      "chain": 48,
+      "second_only": 48,
+      "new_reseeds_per_case": 2,
+      "policies": [
+        "r5_continue",
+        "r5_chain_curriculum"
+      ]
+    },
+    "scope": "Diagnostic-only development snapshots; no import into training, no manual HP or potion intervention in the main comparison. Stratify source policies and encounters; report uncertainty and clustering."
+  },
+  "diagnosis": {
+    "status": "completed",
+    "date": "2026-12-02",
+    "report": "docs/round6-diagnosis.txt",
+    "evidence": "artifacts/round6-diagnosis/audit.json",
+    "telemetry_version": "round6-curriculum-audit-v2",
+    "native_decisions": 1813,
+    "diagnostic_rollouts": 576,
+    "formal_training_started": false,
+    "real_three_gpu_smoke": "pending"
+  },
+  "required_before_formal_training": [
+    "Versioned full-run second-stage telemetry correction and real two-Boss replay regression",
+    "Training-only provenance, frozen parent/engine and exact configuration verification",
+    "Three concurrent eight-update smoke, full-run and practice stage records, updated model and optimizer state, 96 native engines and resource throughput review",
+    "Fresh 512-run baseline and independent development seed prefixes",
+    "Confirm sampling shares, GAE/segmentation and terminal reward changes on representative trajectories; retain actual underlying game rules"
+  ],
+  "required_before_preflight": [
+    "Freeze final configurations and parent/engine/source hashes after adding observational accepted-target range statistics",
+    "Versioned telemetry v2 and CUDA UUID idle guard remain verified; no conflicting GPU workload"
+  ],
+  "next_stage_plan": {
+    "date": "2026-12-02",
+    "document": "docs/round6-next-stage.txt",
+    "state": "authorized_for_preflight",
+    "ready_semantics": "Eligible to prepare smoke/baseline; formal launch still requires their matching passed audits",
+    "pending_observability": null,
+    "target_audit_manifest": "patches/round6/target-manifest.json",
+    "fixed_batch_parity_tests": 4
+  },
+  "launch_authorization": {
+    "date": "2026-12-02",
+    "scope": "Smoke, frozen-parent baseline, then formal round6 training/evaluation under tmux after successful preflight review",
+    "tmux_session": "sts-a10-round6"
+  }
+}

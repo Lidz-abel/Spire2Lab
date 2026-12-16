@@ -1,0 +1,238 @@
+Round 4: Training Preparation Plan
+==================================
+Date: 2026-12-01. Status: COMPLETED at 09:01 Asia/Shanghai.
+Results and next diagnostic decision: experiment-round4-results.txt.
+Execution and recovery: experiment-round4-runbook.txt.
+Environment update: Stage 0 is complete; see map-outcome-fix.txt and
+artifacts/map-outcome-fix-001/audit.json. Isolated resume/resource preflight
+and corrected-engine baseline passed before launch.
+Primary objective: improve independent Ironclad A10 full-run win rate.
+Machine-readable plan: configs/ironclad-round4-plan.json.
+Evidence: experiment-round3-results.txt and artifacts/a10-round3/diagnosis.json.
+
+Decision
+--------
+Continue learning from the late_boss v1669 candidate while testing one
+alternative optimization regime from the SAME parent. Preserve the existing
+late-game curriculum, observation, architecture, reward and exploration.
+Do not restart from random initialization, add DDP, or cut Act 2 elite
+practice before it is sufficiently learned. Keep the original round3 control
+checkpoint as an archived reference; do not discard it.
+
+The chosen parent is a practical continuation candidate, not a statistically
+proven winner. Its new-seed victory and stronger elite-practice trend make it
+reasonable to investigate, but neither guarantees an eventual win-rate gain.
+
+Stage 0: environment correctness -- COMPLETE
+--------------------------------------------
+The apparent MAP loop was a lost native combat-defeat outcome after Feed
+raised HP following lethal retaliation. The adapter now preserves the game's
+committed loss. Original-case, snapshot, full-replay and boundary regressions
+passed; see map-outcome-fix.txt and artifacts/map-outcome-fix-001/audit.json.
+Use that same corrected engine for the new parent baseline, both training
+arms, and all new evaluations. Historical round3 scores remain unchanged.
+
+Stage 1: bounded paired experiment configuration
+------------------------------------------------
+Shared parent:
+  artifacts/eval-a10-round3-late_boss-final/checkpoint.pt
+  v1669, 54,731,930 decisions, raw weights and full optimizer/EMA state.
+  SHA256 c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588
+
+Setting                  continue            lower_noise
+Adam learning rate       0.00030             0.00015
+Muon learning rate       0.00060             0.00030
+Rollout batch steps      32,768              65,536
+Minibatch                4,096               4,096
+Epochs                   2                   2
+Gradient accumulation    1                   1
+Future-head LR           0.00010             0.00010
+Training seed            404                 404
+Added decisions          20,000,000          20,000,000
+Target cumulative        74,731,930          74,731,930
+
+The second arm tests lower learning rates with a larger rollout batch. It is
+an experimental combination, not an established solution. At fixed decision
+budget it performs roughly half as many updates; report both update count
+and wall time. Do not use matching version numbers as the comparison budget.
+If it helps, a later ablation can separate learning-rate and batch effects.
+
+Keep boss_fraction=0.30, boss_act_probs=[0.20,0.40,0.40],
+act2_fraction=0.37, act2_elite_share=0.729, and act1_boss_reward=0.10.
+Do not increase rewards or inject successful holdout trajectories into the
+training pool. Training-only snapshot enrichment remains a subsequent option
+if this comparison fails to improve full-run performance.
+
+Stage 2: preflight and resource allocation
+-----------------------------------------
+Use independent single-GPU learners on CUDA logical 0 and 1, with logical 2
+for serialized evaluation. Verify actual device availability before launch.
+Retain two actors x 16 environments per arm initially. Training currently
+spends median ~22.4-22.7s collecting versus ~3.2s learning per update; DDP
+does not address this dominant collection cost.
+
+Run isolated short resume tests, checking effective optimizer-group LRs,
+finite parameters/gradients, actual batch size, memory, policy lag, saving and
+clean exit. Resume must not silently restore the old LR over the override.
+Do not use smoke-updated weights as either formal starting checkpoint.
+Capture all configuration differences and the shared parent identity.
+
+A separate 64-environment-per-arm throughput trial is worthwhile only after
+the correctness fix. The earlier short 64-environment benchmark does not
+establish sustained performance with two simultaneous late-game learners.
+The current long_run.prepare function hard-codes 2 x 16: simply adding an
+actors override to the plan would not enable 64. Any driver change needs an
+explicit resource check and must apply equally to both arms. It is optional
+for the first block and must not delay a correct baseline indefinitely.
+
+Stage 3: evaluation and monitoring
+----------------------------------
+Before formal comparison, evaluate the common parent on 512 new
+STSLAB_R4_VALID_ seeds with the corrected engine. At +10M decisions evaluate
+each frozen arm on the first 256 of that set; at +20M evaluate each on all
+512. Compare like seed sets, including the parent on the first 256 for the
+midpoint. Freeze raw weights at every evaluation point.
+
+After the final 512-run pair, select ONE candidate by full-run victory count;
+if tied, select continue (predeclared tie-break, not mean floor or loss).
+Freeze it before confirmation. Evaluate that candidate AND the common parent
+on the SAME 1,024 fresh STSLAB_R4_CONFIRM_ seeds under the same engine/rules.
+If both final arms have zero wins, skip costly confirmation unless other
+specific evidence justifies another diagnostic; investigate training-state
+coverage and battle/construction errors instead of claiming a winner.
+
+Report wins/runs, Wilson 95% intervals, and paired candidate-only versus
+parent-only wins. Use an exact paired test as an additional uncertainty check;
+rare wins or a higher point estimate alone do not establish a reliable gain.
+This is one predeclared end-of-block selection/confirmation, not repeated
+searching over checkpoints until a favorable confirmation appears.
+
+Implemented and unit-tested before launch: first-victory auto-confirmation
+is disabled (confirm_runs=0). The driver now selects only after both final
+512-run evaluations, then schedules candidate and parent confirmation. It
+checks engine identity, exact confirmation seed membership and paired results.
+The wrapper runs final audit and result reporting after the driver exits.
+The full long experiment remains unverified until those stages complete;
+launch success alone is not evidence of learning improvement.
+
+These are development sets. Reserve another untouched >=1,000-seed set for
+the final course acceptance after model and search configuration freeze.
+No confirmation/holdout trajectories may be used as training examples.
+
+Monitor configuration markers, steps, raw/EMA identity, full-run win rate
+with intervals, Boss wins/encounters, death location, actual chain decision
+share and chain successes. Retain policy/value/auxiliary losses, entropy, KL,
+clipping, gradient norms, value explained variance, SPS, collection/learning
+time, sample age, memory, skipped updates and environment failure counts.
+Use the existing dashboard with the new run directories; record snapshots
+and analysis for the course deliverable, rather than interpreting loss alone
+as progress toward winning.
+
+At +10M inspect for instability or regressions. Unless a failure is clear,
+finish the bounded +20M comparison rather than selecting on one rare win.
+At +20M choose the next block using wins, intervals and paired evidence;
+if results remain inconclusive, report that explicitly. No unlimited automatic
+continuation and no claim that a marginal floor increase solves the objective.
+
+Stage 4: escalation if the win rate stays flat
+---------------------------------------------
+Use fixed TRAINING/DIAGNOSTIC states to compare the two combat policies on
+the same Act 2 Boss and Act 3 chain resources. Audit snapshot diversity and
+entry-state difficulty; real-snapshot counts do not measure unique coverage.
+Review high-HP rest/upgrade and purchasing decisions with counterfactual
+rollouts; do not infer an optimal action merely from a replay flag.
+
+If useful, evaluate public-information search on matched diagnostic states,
+then separately on full runs with fixed thinking budgets. Search-assisted
+win rate must be reported separately from pure-policy rate. Search or solver
+trajectories used for training must come from separate training seeds, with
+public-information boundaries and off-policy learning treatment checked.
+This is subsequent work, not a hidden part of the current PPO comparison.
+
+Goals and decisions after this block
+------------------------------------
+All percentages below refer to independent full-run A10 evaluation unless
+explicitly described as conditional Boss/practice statistics. They are
+planning targets, not predictions or replacements for the Dec 21 objective.
+
+Engineering acceptance (required):
+  - Both arms start from the exact same v1669 parent and use the fixed engine.
+  - Each actually adds >=20M decisions, or is explicitly reported incomplete.
+  - Recorded optimizer LRs match the planned branches; no nonfinite updates.
+  - Checkpoints, exact configs, seed membership and evaluation versions match.
+  - No recurrence of the fixed MAP bug; investigate every newly reported
+    stuck/engine error instead of silently treating it as ordinary defeat.
+  - Dashboard and saved logs expose configuration changes and actual progress.
+
+Primary learning target:
+  - Aim for >=1% on the 1,024-run candidate confirmation (at least 11 wins).
+    The last historical candidate was 1/512, approximately 0.20%; it is not
+    the new baseline because the engine and evaluation seeds have changed.
+  - A 3%-5% result would exceed the target for this block, not an expected
+    outcome. The broader >=30% goal remains unchanged.
+  - Report the paired difference against the freshly evaluated common parent.
+    Reaching 1% by itself is not enough to claim training improved the parent;
+    conversely, credible improvement below 1% can still justify continuation.
+
+Secondary diagnostic targets (not acceptance substitutes):
+  - Aim toward 60% conditional Act 2 Boss success and 20% conditional Act 3
+    first-Boss success, while preserving approximately 90% Act 1 Boss success.
+  - Seek repeated chain-practice successes across successive windows and
+    distinct training snapshots, instead of one isolated success. Log sample
+    counts/coverage; existing aggregate logs cannot establish unique coverage.
+  - Monitor pre-second-Boss HP/potions and death composition. Different route
+    and deck distributions limit direct causal interpretation of these rates.
+
+At +10M, review health, actual budgets and the paired 256-run evaluation.
+Zero wins in 256 alone is not an early-stop rule. Clear numerical errors or
+reproduced environment defects require intervention; ordinary sampling noise
+and a flat loss curve do not. Complete the bounded +20M comparison if healthy.
+
+At +20M and confirmation:
+  - Evidence of a win-rate gain: preserve the candidate and plan another
+    bounded 20M-40M block; repeat with a new training seed if a strategy claim
+    is to be made. One training seed cannot establish robust method superiority.
+  - Better practice/Boss metrics but uncertain full-run gain: report uncertainty;
+    use matched-state battle and construction diagnostics before choosing the
+    next budget. Do not promote a branch solely because its loss is lower.
+  - Both arms remain near zero with no credible gain: stop repeating this
+    optimization comparison. Prioritize training-only snapshot diversity,
+    attainable success examples, and public-information search diagnostics.
+    Any solver-assisted training requires a separately specified learning setup.
+
+Timing and separation from live integration
+-------------------------------------------
+Preflight: allow approximately 30-60 minutes for isolated resume updates,
+resource/LR checks, baseline evaluation and the revised evaluation scheduling.
+This is a planning allowance; implementation issues may extend it. Smoke
+updates count as training work and must use separate throwaway run directories;
+both completed four updates before formal launch, using separate directories.
+Exact saved optimizer LRs passed. Upstream lr_now logs round to four decimals;
+for lower_noise, 0.00015 appears as 0.0001. Use configuration and checkpoint
+optimizer values for the exact LR; do not infer a restore failure from rounding.
+
+Round3 sustained ~1,244-1,258 effective decisions/s per arm, implying about
+4.4-4.5h of pure training for another 20M if performance is similar. Both arms
+run concurrently. The doubled batch can change that rate; update the estimate
+from preflight and actual training. Retain a 6h training safety cap and a 1h
+post-training evaluation reserve; report a shortfall if the cap is reached.
+
+Round3 final 256-run jobs took 240-247s and confirmation 512-run jobs took
+about 450s each. At similar speed, the two final 512-run jobs plus candidate
+and parent 1,024-run confirmation take roughly 45-50 minutes serialized on
+the evaluation GPU; baseline and midpoint evaluations can overlap training.
+Longer surviving runs can cost more. Allow roughly 5.5-7h for preparation,
+training and completion under similar conditions, not an exact finish time.
+
+Current planning date is Dec 1, Asia/Shanghai. Aim to complete one bounded
+block on Dec 1 if launched promptly, then review results before allocating
+Dec 2 work. No clock-time deadline is promised before a successful launch.
+Reassess progress daily against the retained Dec 21 >=30% target; aim to freeze
+model/search configuration around Dec 18 and reserve Dec 19-20 for untouched
+final evaluation and recordings. These dates are targets, not proof that the
+performance requirement is achievable. Search-assisted and pure-policy rates
+must be reported separately if search is introduced later.
+
+The live integration task continues with its frozen package/checkpoint on
+CPU. Do not hot-swap it when new checkpoints appear. Formal training is now
+running under tmux sts-a10-round4; see the runbook for live status and budgets.

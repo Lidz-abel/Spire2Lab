@@ -1,0 +1,242 @@
+Round 6 proposal: three directions toward higher full-run success
+=================================================================
+Date: 2026-12-01, Asia/Shanghai.
+Status: PROPOSED; NOT LAUNCHED. configs/ironclad-round6-plan.json is draft.
+Update 2026-12-02: bounded diagnosis completed; see docs/round6-diagnosis.txt.
+Next execution stages and gates: docs/round6-next-stage.txt (plan only).
+The corrected telemetry is installed with a versioned manifest. Original R5
+source bytes are preserved in artifacts/round5-frozen-sources-before-round6/;
+weights, native engine and historical results remain unchanged. Three-GPU
+PPO smoke and the new baseline remain pending. No formal training started.
+This document distinguishes checks completed now from future implementation,
+diagnostic rollouts, real smoke tests and formal training.
+
+Evidence and objective
+-----------------------
+Best confirmed raw policy: Round5 chain_curriculum v2281, 94,857,533 cumulative
+decisions, 38/2048 = 1.8555%, Wilson95 [1.3548%, 2.5364%]. Its frozen parent
+won 14/2048 on the same seeds; paired p=0.0005356. Chain versus ordinary
+continuation in final validation was only 12/512 versus 10/512 (paired
+p=0.8238), so method superiority is not established.
+
+The target remains >=30% full-run Ironclad A10, v0.114.0, on >=1000 untouched
+course seeds with Wilson95 reported. Raw-policy training progress remains the
+primary metric. Any policy-plus-search result must be reported separately.
+
+Completed checks in this planning pass:
+  - Re-read actual runtime reward, GAE, segmentation and sampler paths.
+  - Recomputed all 2048 confirmation failures and ordered Boss-pair coverage.
+  - Counted successful chain training origins, not just practice wins.
+  - Re-ran all 16 CPU-only three-GPU orchestration tests; all passed.
+  - Verified all three usable GPUs are currently idle; no training was started.
+  - Validated proposed override names, probabilities and parent identity;
+    the new plan remains non-launchable draft.
+Evidence: artifacts/round6-planning/.
+
+Failure funnel: 835 failures before the first Act-3 Boss, 762 at the first
+Boss, 413 at the second, and 38 victories. Thus 1213/2048 reach the first,
+451/1213 survive it, and 38/451 win the second: about 59.2% x 37.2% x 8.4%.
+If everything earlier stayed fixed and every second fight were won, the result
+would still be only 451/2048=22.0%. The project cannot reach 30% by improving
+only second-fight execution. For illustration, 75% x 70% x 60%=31.5%; those
+are an example of jointly sufficient rates, not forecasts or required quotas.
+
+Second-fight HP bands: below 25% 0/122 wins; 25-50% 10/189; 50-75% 19/107;
+75-100% 9/33. Different decks, encounters and prior actions confound these
+rates; no HP threshold action rule follows. Full HP does not guarantee a win.
+First-Boss survival is ~31.7% Queen, ~31.9% Test Subject, ~46.2% Aeonglass.
+These are diagnostic strata, not rules for card choice or action priority.
+
+Chain practice produced 935 wins from 366 distinct source episodes/states,
+versus 30 wins from 28 sources in the continuation control. Actual accepted
+chain exposure was 15.30% versus 3.80%. More success experience and source
+coverage make further curriculum exploration reasonable, but they do not
+prove transfer or a superior full-run curriculum.
+
+Stage 1: bounded diagnosis and required fixes (planning allowance 1-3h)
+---------------------------------------------------------------------
+1. Fix full-run second-Boss telemetry using native full-run Boss history,
+   not the chained-practice header[23]. Version the patch and retain an
+   immutable Round5 source snapshot; record new provenance before using it.
+   Do not silently overwrite historical verification or change game rules.
+   Regress real native transitions into both Boss fights, victories, defeat,
+   terminal HP zero, missing terminal decisions and repeated receive calls.
+   Assert one stage entry per encounter and intact episode/source joins.
+   Audit logging-on/off policy logits/actions and Python/NumPy/Torch RNG.
+   Existing accounting/closed-file checks alone missed this semantic bug.
+
+2. Audit the learning signal on representative trajectories: rewards actually
+   delivered, terminal win bonus, map-boundary segments, combat boundary cuts,
+   practice/run policy modes, and accepted rather than actor-only samples.
+   gamma=1 already; increasing GAE lambda changes bias/variance and credit
+   weighting, not the environment discount. The critic already bootstraps
+   beyond a segment. Do not claim the old model only sees 20 or 64 steps.
+   The critic estimates shaped return, not a calibrated win probability.
+
+3. Matched-state diagnostic comparison: 48 chain states (8 per ordered Boss
+   pair) and 48 second-only states (16 per Boss), stratified across source
+   policies and HP bands, chosen by seed hash rather than a favorable outcome.
+   Compare R5 continuation and chain policies on the same states and two new
+   diagnostic reseeds: 384 rollouts. Verify transplant entry state and report
+   clustering/context differences. This separates policy quality from easier
+   decks/entry states better than comparing unmatched conditional rates.
+   No evaluation/confirmation/diagnostic state enters a training pool.
+   No artificial HP/potion restoration in the main comparison.
+
+Time-box diagnostic exploration; verified faults in action legality, rewards,
+state transitions or provenance block launch, while unresolved performance
+hypotheses are tested by the controlled arms below. Do not wait to explain
+every card or monster before running the next bounded experiment.
+
+Stage 2: three-arm PPO experiment
+---------------------------------
+Shared parent:
+  artifacts/eval-a10-round5-chain_curriculum-final/checkpoint.pt
+  SHA256 0f9df9bd6184536fceb558fb9408a94ce5ee6de1e3af7c51ce36eeafedbe5f22
+  v2281, 94,857,533 decisions, full optimizer state.
+All arms use training seed 606, one GPU, 2 actors x 16 environments, identical
+input/network and the same corrected telemetry. This is not DDP. Both Adam
+0.00015 and Muon 0.00030 remain fixed, batch 65,536 and two PPO epochs. There
+is no evidence requiring another LR reduction now.
+
+GPU0 continue: inherit the current best parent's complete training setup.
+This is an essential comparator for ordinary learning with more decisions.
+
+GPU1 chain_heavy: increase late combat exposure and snapshot capacity.
+  run_fraction .50 -> .375: 12 full-run and 20 practice environments per arm.
+  boss_fraction .50 -> .65; boss_act_probs [.12,.24,.64] -> [.10,.20,.70].
+  act1/act2/act3/mix fractions .08/.27/.10/.05 -> .05/.17/.08/.05.
+  probe_share .10 -> .05; second_boss_share .20 -> .25.
+  snapshot_pool 1024 -> 2048 per category; retain uniform eligible sampling.
+  Rewards unchanged. The five practice category shares sum to one.
+  With populated pools, eligible chain resets become .65*.70*.75*.95=.3241875,
+  versus .2304 in the parent. Actual accepted chain fraction must be measured;
+  20-30% is a planning range, not a promised result or stop threshold.
+  Larger pools do not guarantee diversity. Track source episode/deck/state
+  coverage, duplicate sampling, winning-state diversity and earlier-act retention.
+  Less full-run generation can reduce fresh snapshot supply: this is a real
+  tradeoff and the reason to retain the control and the next arm.
+
+GPU2 long_horizon: test stronger long-range/whole-run learning signals.
+  run_fraction .50 -> .625: 20 full-run and 12 practice environments per arm.
+  lam .95 -> .98; macro_lam .95 -> .98.
+  run_segment_steps 64 -> 128 (map-boundary trigger, not an exact length cap).
+  victory_reward 2 -> 4; act3_boss2_reward stays 2, so the terminal victory
+  bonus becomes 6 instead of 4. No HP, potion or card-specific bonus is added.
+  Retain the parent's practice distribution and all other reward settings.
+  This tests a bundle: more full-run decisions, longer advantage weighting,
+  longer segments and a larger terminal objective. Higher variance and slower
+  value adaptation are risks; measure policy age, KL, entropy, gradient health,
+  update throughput and independent win rate. It is not a known upstream cure.
+
+These are deliberately distinct hypotheses, not three copies of one setup.
+They change several parameters together to find a useful package quickly;
+individual causal attribution needs later ablation or another training seed.
+Actions remain generated by the learned policy and legal candidate interface.
+No forced defense, potion retention, card tiers or monster-specific action rule.
+
+Stage 3: genuine three-GPU preflight and launch gates
+-----------------------------------------------------
+The prepared driver supports these configuration-only PPO changes. It explicitly
+rejects macro_cross_segment, search_collect and external chain banks because
+its current provenance contract does not cover those paths. Do not bypass the
+guard to turn them on. The proposed arm C leaves macro_cross_segment disabled.
+
+After the versioned telemetry fix, run all three learners simultaneously for
+eight real updates each, with 96 native engines, from the shared parent.
+Check exact optimizer LRs/counters, actual changed weights, finite checkpoints,
+accepted-step provenance, stage records, archive closure, policy staleness,
+concurrent overlap, RAM/GPU/disk consumption and effective SPS. Smoke weights
+are throwaway. The current 16 CPU-only tests are not real-GPU evidence.
+Perform a new 512-run parent baseline with the corrected common runtime.
+Only then mark the concrete plan ready and prepare formal directories.
+
+Formal decision budget: +20M each, 60M total across branches; each candidate
+lineage ends at >=114,857,533 cumulative decisions, not 154,857,533.
+Training cap: 8h (reserve for unmeasured three-GPU contention), stop on the
+actual decision target; evaluation reserve: 3h. Re-estimate from smoke SPS.
+Planning allowance after diagnosis: 0.5h smoke/baseline, roughly 5-7h training,
+then 1.5-2.5h final/deferred evaluations. These are estimates, not measurements
+of the three-GPU setup. A cap shortfall is incomplete, not successful training.
+
+Stage 4: evaluation and resource allocation decisions
+------------------------------------------------------
+All three GPUs train concurrently. At +10M, freeze each milestone and queue
+256 paired validation runs. These jobs wait for a fully released GPU; this
+scheduler cannot supply live midpoint selection while all GPUs are training.
+At +20M, each final receives 512 validation runs. Select by full-run victory
+count, ties to continue then chain_heavy then long_horizon. Candidate and
+parent then each receive 2048 matching fresh confirmation seeds. If every
+final has zero wins, record skipped confirmation and investigate. Do not pool
+validation checkpoints or keep adding confirmation seeds until significance.
+
+Next-stage learning goal: >=5% (>=103/2048), with 10% as a stretch. Goals are
+not forecasts. Report both the paired parent comparison and three-arm final
+comparisons. More candidates increase selection uncertainty; confirmation is
+still independent of selection seeds and the course holdout remains untouched.
+
+If there is credible full-run improvement and acceptable earlier-act retention,
+propose a larger +40M to +80M follow-up for the promising route, with another
+training-seed check and frozen checkpoints. Do not automatically spend this
+future budget. If practice alone improves, prioritize transfer/deck decisions.
+If two bounded blocks stay near 1-3% without credible gains, change method
+rather than repeatedly extending the same curriculum package.
+
+More aggressive second line: search and self-distillation
+---------------------------------------------------------
+Public-information search was already permitted for this project. Pilot it
+as a separate, bounded experiment on frozen self-trained policies and matched
+native states: compare greedy against fixed rollout budgets, check complete
+combat outcomes and p50/p95 latency, and enforce the approximately 5s hard
+per-decision deadline with fallback to the raw policy. A simulation-count
+setting alone does not establish a wall-clock bound. Validate clone/reseed
+consistency and prevent hidden future RNG/card-order information from entering
+the policy or scoring rule. Use a learned value estimate and legal candidates,
+not manual card rankings or forced actions. Weak value estimates can make
+search worse, so test it before expanding the budget.
+
+The local upstream has generic full-run search and distillation components,
+but parts of search_test.py hardcode DEFECT and construct exams from eval
+snapshots; they cannot be used unchanged to train our Ironclad. The current
+three-GPU driver is PPO-only and guards against search data-path misuse.
+Search-integrated collection also has different environment-throughput needs.
+Run pilots between three-GPU blocks, not on an imaginary fourth GPU.
+
+If a pilot produces useful choices, generate fresh TRAINING-only states and
+search labels and distill into our own model, then fine-tune with PPO and
+confirm on new full-run seeds. Do not distill the development diagnostic exam
+or use external pretrained policies under the claim of self-training. Compare
+raw PPO, search-assisted PPO and any distilled model separately. Search might
+help the application reach 30%, but it cannot be reported as raw-policy 30%.
+
+Throughput and longer-term budget
+----------------------------------
+Recent R5 updates spent about 47s waiting for collection versus 6s learning.
+This is evidence to investigate sampling throughput before DDP; collection
+wait is not identical to pure engine compute and overlap matters. After the
+96-environment baseline, a short 32-versus-48 environments/GPU benchmark is
+reasonable, but the current driver pins 2x16 and must be explicitly extended
+and revalidated before such a launch. Keep the faster setting only if actual
+accepted SPS improves without stale-data/memory problems. More GPUs or
+more environments are not automatic per-model speedups.
+
+Upstream context: the paper's training curve reports Ironclad exceeding 60%
+in routine evaluation after about 0.75 billion decisions, on a different
+version/setup. Our selected lineage has about 0.095 billion. This is a scale
+reference, not a transferable threshold or promise that a specific budget
+will deliver 30%. Budget several bounded experiments and potentially hundreds
+of millions more useful decisions, while checking whether the method works.
+The target remains Dec 21; retain Dec 18 model/search freeze and Dec 19-20
+untouched evaluation/recording preparation as project planning dates.
+
+Sources
+--------
+Local fixed upstream snapshot: sources.lock.json, commit
+f77831b6ea77b8ece32daf1912154ae081da875c.
+references/AlphaDefect-Public/zh/铁甲战士决策记录.md (curriculum and optimization
+history); actual runtime actor.py, train.py, actor_search.py and search_test.py.
+Paper checked 2026-12-01:
+https://arxiv.org/html/2611.31076v2 (Sections 2.3, 2.4 and training curve).
+https://github.com/hmty-CHEN/AlphaDefect-Public
+This plan's concrete B/C overrides are local exploratory proposals, not
+parameters claimed to have achieved the paper's reported results.

@@ -1,0 +1,17 @@
+{
+  "experiment": "R11 single-GPU continuation of v5948 with increased second Boss practice",
+  "gpu_uuid": "GPU-00000000-0000-4000-8000-000000000003",
+  "parent_checkpoint": "runs/a10-round10-4090-block3/snapshot-final.pt",
+  "parent_sha256": "987c08eac4b508f839fdc31c7314c3a221bd19f5aee5c6e67be85ba96656a4f2",
+  "blocks": 3,
+  "added_steps_per_block": 20000000,
+  "absolute_milestones": true,
+  "stop_on_deterioration": false,
+  "train_hours_per_block": 12,
+  "validation_runs": 512,
+  "confirmation_runs": 2048,
+  "training_seed": 1010,
+  "training_overrides": {"actors": 3, "envs_per_actor": 16, "second_boss_share": 0.40},
+  "full_curriculum_audit": false,
+  "selection": "Rank v5948 and the three consecutive checkpoints by A10 full-run wins on shared development seeds. Ties favor the earlier model. Confirm a new winner and v5948 on fresh paired seeds."
+}

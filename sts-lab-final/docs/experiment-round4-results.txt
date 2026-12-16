@@ -1,0 +1,97 @@
+Round 4: completed training and evaluation review
+================================================
+Reviewed: 2026-12-01, Asia/Shanghai.
+Follow-up diagnosis completed: round4-boss-diagnosis.txt (576 diagnostic
+transplants and 8 native one-turn counterfactuals; no hardcoded policy rules).
+Evidence: artifacts/a10-round4/results.json, final-audit.json and review.json.
+
+Completion and integrity
+------------------------
+Started at 03:44:02. Training finished at 08:13:08 (continue) and 08:15:46
+(lower_noise). All evaluation, final auditing and reporting finished at
+09:01:00: approximately 5h17m overall. The tmux session exited normally.
+
+continue: 610 updates, +20,003,243 decisions, final v2279 / 74,735,173 steps.
+lower_noise: 306 updates, +20,062,716 decisions, final v1975 / 74,794,646 steps.
+Both met the +20M budget, saved finite resumable checkpoints and exited with
+code zero. No stuck episodes or skipped NaN updates were recorded. The
+review rechecked process exits, frozen checkpoint hashes, exact evaluation
+seed sets, engine identity and execution-source hashes. All checks passed.
+No new training, model promotion to the live client, or extra evaluation was
+started by this review. The original launch evidence remains preserved.
+
+Evaluation results
+------------------
+All results below use the corrected engine and raw policy, without search.
+
+Stage                  Participant      Wins / runs   Rate    Wilson 95%
+Baseline validation    Parent              0 / 512    0.00%   [0.00%, 0.74%]
++10M validation        continue            1 / 256    0.39%   [0.07%, 2.18%]
++10M validation        lower_noise         2 / 256    0.78%   [0.21%, 2.80%]
+Final validation       continue            0 / 512    0.00%   [0.00%, 0.74%]
+Final validation       lower_noise         2 / 512    0.39%   [0.11%, 1.41%]
+Fresh confirmation     Parent              1 / 1024   0.10%   [0.02%, 0.55%]
+Fresh confirmation     lower_noise         5 / 1024   0.49%   [0.21%, 1.14%]
+
+The predeclared final-validation rule selected lower_noise. Its checkpoint:
+  artifacts/eval-a10-round4-lower_noise-final/checkpoint.pt
+  SHA256 73688a6b1949ad25ea5f1665fcd56eb4b9787211188e1d046fdaf9d9b850740a
+
+On the same 1,024 confirmation seeds, the candidate won 5 seeds that the
+parent lost; the parent won 1 seed that the candidate lost. There were no
+joint wins. The paired difference is +0.390625 percentage points and the
+two-sided exact paired p-value is 0.21875. This is a promising point estimate,
+not statistically established full-run improvement at the 5% threshold.
+The >=1% planning target (at least 11/1,024 wins) was NOT met.
+The Dec 21 >=30% course acceptance target remains unmet and unchanged.
+
+Where the improvement and bottleneck appear
+-------------------------------------------
+Same confirmation seed sets; encounter rates are conditional on reaching
+each fight, with different decks, routes and entry resources across policies.
+
+Metric                         Parent             lower_noise
+Reached Act 3                  400/1024 (39.1%)    667/1024 (65.1%)
+Act 2 Boss victories           400/766  (52.2%)    667/852  (78.3%)
+Act 3 first Boss victories      33/284   (11.6%)    168/561  (29.9%)
+Act 3 second Boss victories     1/33     (3.0%)     5/168    (3.0%)
+Mean floor                     35.48              40.39
+
+The candidate reaches later fights more frequently, but the second Act 3
+Boss remains very difficult. It lost 163 of 168 second-Boss encounters;
+entry HP averaged 34.5% of maximum with 0.25 potions. These observations
+motivate resource-management and deck-strength investigation; they do not
+prove a particular earlier decision was wrong or establish a causal effect
+of learning rate independently of rollout batch size.
+
+The candidate's last approximately 5M training decisions devoted 3.64% of
+fresh decisions to boss3_chain, with 7/6,057 chain-practice wins. The separate
+boss3_second category used 1.47%, with 156/3,827 wins. Practice seeds and
+entry states differ from full-run evaluation, so these are not A10 win rates.
+They indicate sparse successful chain experience under the current course.
+
+Recommended next decision
+-------------------------
+Preserve lower_noise as the practical starting candidate for the next study,
+along with the parent and control; do not call it a proven method winner.
+Before another large block, inspect training-only chain snapshot diversity,
+first-to-second-Boss HP/potion carryover, and attainable success examples.
+Use matched diagnostic states to compare combat actions and deck/resource
+decisions. Public-information search can be evaluated as a separate aid.
+Any revised curriculum should retain a comparison against straightforward
+continuation and be evaluated by independent full-run wins.
+
+Do not simply repeat the same large optimization experiment on the assumption
+that another 20M steps will solve the second-Boss bottleneck. A concrete next
+training plan requires the above diagnostic evidence; this review launches none.
+
+Limitations
+-----------
+Validation seeds recur across checkpoints; do not pool those rows as fresh
+independent trials. Confirmation is development evidence, now reviewed, and
+must not become training demonstrations. Final course evaluation still needs
+>=1,000 untouched seeds after configuration freeze. Only one training seed
+was used. Boss outcomes are attributed from evaluator combat and terminal-
+floor records, not verified through original-client replay in this review.
+Upstream logs round LR to four decimals; the actual lower_noise Adam LR is
+0.00015 in configuration and optimizer state, despite a logged 0.0001.

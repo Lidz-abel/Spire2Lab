@@ -1,0 +1,51 @@
+{
+  "status": "completed",
+  "document": "docs/experiment-round2-plan.txt",
+  "objective": "Improve independently evaluated full-run A10 win rate",
+  "arms": [
+    {
+      "name": "control",
+      "parent_checkpoint": "runs/a10-round1-control/latest.pt",
+      "parent_sha256": "d2b3216efacc885fae46ee8f1d53929aba8c8144a4ff9e53fdc8ba3ffee83223",
+      "parent_version": 96,
+      "parent_steps": 3147576,
+      "proposed_run_dir": "runs/a10-round2-control"
+    },
+    {
+      "name": "boss",
+      "parent_checkpoint": "runs/a10-round1-boss/latest.pt",
+      "parent_sha256": "4356db9a897c1ceab89d361f6824bd3173fde2956666873f7bd60f2253b4d837",
+      "parent_version": 96,
+      "parent_steps": 3147717,
+      "proposed_run_dir": "runs/a10-round2-boss"
+    }
+  ],
+  "archived_candidate": "build",
+  "first_budget_cumulative_steps_per_arm": 20000000,
+  "conditional_extension_cumulative_steps_per_arm": 50000000,
+  "checkpoints": [
+    6000000,
+    10000000,
+    20000000
+  ],
+  "validation_seed_prefix": "STSLAB_R1_VALID_",
+  "validation_runs": [
+    128,
+    128,
+    256
+  ],
+  "first_win_confirmation_new_seeds_per_arm": 512,
+  "primary_metric": "A10 full-run win rate",
+  "secondary_metrics_are_diagnostic_only": true,
+  "continuous_actors_between_evaluations": true,
+  "training_not_launched": false,
+  "not_a_trainer_config": true,
+  "execution_document": "docs/experiment-round2-runbook.txt",
+  "execution_state": "artifacts/a10-round2/status.json",
+  "tmux_session": "sts-a10-round2",
+  "train_seconds": 25200,
+  "evaluation_reserve_seconds": 3600,
+  "budget_update": "User authorized 7-8 hours; previous 20M cap becomes a milestone, cumulative safety cap is 50M",
+  "completion_audit": "artifacts/a10-round2/final-audit.json",
+  "results_document": "docs/experiment-round2-results.txt"
+}

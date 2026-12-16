@@ -1,0 +1,174 @@
+Three-GPU parallel experiment preparation
+=========================================
+Prepared: 2026-12-01, Asia/Shanghai.
+Status: CODE PREPARED AND CPU-ONLY ORCHESTRATION TESTED. NOT GPU-PREFLIGHTED,
+NOT LAUNCHED. Round5 has since completed; its frozen artifacts remain preserved.
+
+Update 2026-12-02: telemetry v2 and CUDA UUID idle checks are repaired and
+regressed; 18 scheduler tests plus 6 stage-semantic tests pass. Real concurrent
+three-GPU PPO remains untested. The current concrete execution plan is
+docs/round6-next-stage.txt with configs/ironclad-round6-plan.json (draft),
+which specifies an 8h training cap and a 5% next-stage target. Historical
+template budgets and prerequisite descriptions below are retained as examples;
+do not treat them as the current Round6 status.
+
+Scope and scheduling
+---------------------
+Three independent PPO learners use logical cuda:0, cuda:1 and cuda:2. Each
+has two actors with 16 native environments per actor: 96 environments total.
+This is parallel experimentation, not DDP and not a promise to reduce the
+wall time of an individual model. Each arm has an explicit seed, configuration,
+checkpoint directory and the same frozen parent. Seed sharing between a
+control and candidate permits controlled comparison; another seed can test
+repeatability. It does not make their game trajectories identical.
+
+Each GPU is exclusively leased to its learner until that process exits AND
+its native engine children exit. Frozen midpoint checkpoints queue for later
+evaluation. Serial evaluations can use the first released training GPU while
+other learners continue on their own GPUs. When all learners are busy, no
+evaluation starts. There is no same-GPU sharing, pause/resume or preemption.
+Consequently midpoint results can arrive late, even after a final checkpoint;
+they are diagnostic and never used to select the final candidate. The code
+prioritizes final and confirmation jobs over queued midpoint jobs.
+
+This scheduling is deliberately explicit: it fills three training GPUs while
+avoiding an untested assumption that concurrent evaluation costs nothing.
+CPU, memory and engine throughput remain shared. A real three-arm smoke test
+must measure their interaction before a formal launch can be prepared.
+
+Files
+------
+scripts/three_gpu.py              New standalone orchestration entrypoint.
+configs/three-gpu-template.json   Non-launchable draft, no parent selected.
+tests/test_three_gpu.py           CPU-only scheduler and lifecycle tests.
+artifacts/three-gpu-tests.log     Test evidence, no real GPU children.
+
+The existing lab.py, checkpoint/evaluation helpers and telemetry audit are
+imported without modification. All Round5 execution source hashes, runtime
+files, configs, checkpoints and processes are kept intact. New run directories
+are auto-discovered by the existing read-only dashboard; its comparison UI
+can compare any two of the three arms. The final JSON contains all three
+pairwise validation comparisons and candidate-versus-parent confirmation.
+
+A plan is not a launch
+----------------------
+Safe read-only preview, including while Round5 is running:
+  python3 scripts/three_gpu.py plan --plan configs/three-gpu-template.json
+This does not import a checkpoint, allocate CUDA, prepare run directories or
+launch a process. The template intentionally has status=draft and an unset
+parent. Its empty candidate overrides are placeholders, not a proposed
+method improvement. Select the parent and candidate settings after reviewing
+Round5, then save a new plan and mark it ready. The parent must include an
+absolute frozen checkpoint path, SHA256, version and cumulative decision count.
+Do not change Round5's frozen plan to configure the next experiment.
+
+Future activation sequence (NOT executed during this preparation)
+-----------------------------------------------------------------
+Use the established Python executable:
+  "$(command -v python3)"
+Run commands from <checkout>/sts-lab-final. Names below are examples;
+choose new names and preserve all existing experiment directories.
+
+1. Resolve configs/three-gpu-ready.json from the draft after reviewing Round5.
+   Finish any running GPU experiment first. The new driver reads live /proc
+   records and nvidia-smi compute processes and refuses an occupied machine.
+   It never stops, signals or modifies another experiment to acquire GPUs.
+
+2. Prepare the real three-GPU smoke:
+   <python> scripts/three_gpu.py prepare --plan configs/three-gpu-ready.json \
+     --name a10-three-smoke --mode smoke
+   Then explicitly run it, optionally under tmux:
+   <python> scripts/three_gpu.py run --name a10-three-smoke
+   Each arm resumes the same parent for eight actual PPO updates, saves each
+   update, records telemetry and exits. It does not run independent game
+   evaluations. The deadline is 30 minutes by default. Smoke weights are not
+   used as formal parents. Require artifacts/a10-three-smoke/audit.json to pass.
+
+3. Run a frozen-parent baseline after the smoke has exited:
+   <python> scripts/three_gpu.py baseline --plan configs/three-gpu-ready.json \
+     --name a10-three-pilot
+   The default is 512 A10 runs on cuda:2. The baseline is raw-policy evaluation
+   and checks exact seeds, checkpoint/engine identity, completeness and stuck
+   episodes. Its audit is artifacts/eval-a10-three-pilot-baseline/audit.json.
+
+4. Prepare the formal three-arm experiment:
+   <python> scripts/three_gpu.py prepare --plan configs/three-gpu-ready.json \
+     --name a10-three-pilot --mode formal \
+     --preflight artifacts/a10-three-smoke/audit.json \
+     --baseline artifacts/eval-a10-three-pilot-baseline/audit.json
+   Preparation requires a matching plan fingerprint, runtime/source/engine
+   hashes, eight-update evidence for all three arms, closed snapshot archives,
+   measured concurrent execution, and resource samples. It validates the
+   baseline again. Any plan/code change requires matching new smoke evidence.
+
+5. Explicitly launch, using the absolute Python path above in place of <python>:
+   tmux new-session -d -s sts-a10-three-pilot \
+     '<python> -u scripts/three_gpu.py run --name a10-three-pilot > artifacts/a10-three-pilot.console.log 2>&1'
+   This launch command has not been executed. Verify all three learners have
+   actual new updates and saved checkpoints before calling a future launch
+   successful. Existing experiment names and prepared states cannot be reused
+   as an automatic restart mechanism.
+
+Budgets and results
+--------------------
+Default formal budget: each arm +20M accepted decisions, 6-hour training cap,
+plus 3-hour evaluation reserve. The larger reserve accounts for three final
+sets and delayed midpoint jobs. Baseline is run separately before this budget.
+Training cap shortfalls are failures requiring review, not completed training.
+
+Each arm freezes at +10M for 256 validation runs and at +20M for 512 runs.
+All three final results must exist before selection. Choose most whole-run
+victories; break ties using the complete order declared in the plan. When all
+three have zero final wins, explicitly skip confirmation. Otherwise run the
+selected frozen candidate and parent on the same 2048 fresh development
+seeds each. Report Wilson95, exact paired outcomes, and a planning threshold
+computed from the configured rate and sample size (1% needs 21/2048).
+
+Do not pool repeat validation seeds across checkpoints or treat three final
+comparisons as independent confirmation. The course acceptance holdout remains
+separate. The third seed arm is a replication attempt, not three times as much
+training for the same model. Action selection remains the existing PPO policy;
+this driver adds no gameplay heuristics, search or reward shaping.
+
+Read artifacts/<name>/status.json for the driver/arm/queue state and actual
+PIDs. Training/evaluation consoles live beside it. At successful completion,
+audit.json and results.txt contain all arm budgets, optimizer/weight checks,
+curriculum provenance, concurrency/resource evidence and evaluation results.
+The existing dashboard at localhost:8765 displays each run's losses, sampling,
+resources and associated evaluation outputs without modifying its live code.
+
+Failure and recovery
+---------------------
+The driver freezes source, engine, configuration and parent identities. It
+rejects duplicate or incomplete evaluation seeds, wrong checkpoints, short
+budgets, nonfinite/stuck updates and incomplete final comparisons. It waits
+for native-engine cleanup before releasing a device; orphan cleanup delays
+beyond 60 seconds fail explicitly. Evaluations have a total budget.
+
+On failure it writes stop requests only into its own active run directories,
+terminates only its own evaluation process group, marks queued jobs cancelled,
+and records needs_review. Active trainers may take time to stop at a safe
+boundary; verify actual PIDs before recovery. No automatic retries, extra
+confirmation samples or silent resume are performed. Preserve failed evidence
+and decide a fresh named phase or manual audit from the concrete failure.
+
+Tested scope and remaining work
+--------------------------------
+16 CPU-only tests passed, including a mocked end-to-end three-learner run,
+eight scheduled validation/confirmation jobs, GPU release ordering, failure
+isolation, budget expiry, no-win handling, candidate tie-breaking, provenance
+gates and read-only previews. Fake children perform no model computation.
+The real read-only launch guard identified the currently running Round5 and
+refused a new launch. Tests do not establish real three-GPU throughput,
+memory peaks or actual training/evaluation compatibility.
+
+Remaining before first use: select the concrete next plan, finish Round5,
+run the three-GPU smoke, review measured SPS/memory and its full audit, run
+the baseline, then prepare and explicitly launch. Today's task prepares this
+path; it neither starts a third learner nor changes the active experiment.
+
+Post-Round5 prerequisite added by the 2026-12-01 review:
+Fix and regression-test full-run second-Boss stage telemetry before the next
+real smoke. See experiment-round5-results.txt. The current actor audit misses
+that stage; do not treat existing closure/accounting checks as proof of stage
+completeness. Version the change and collect new matching smoke evidence.

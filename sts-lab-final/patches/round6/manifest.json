@@ -1,0 +1,11 @@
+{
+  "id": "round6-curriculum-audit-v2",
+  "installed_at": 1796141455.2348044,
+  "runtime_path": "runtime/alphadefect-v0.114.0/python/sts2rl/curriculum_audit.py",
+  "before_sha256": "5af94c7847f4b29e7c4984ae294fb9dcb0912b479d1f5cb9299ebdee1d53f9aa",
+  "after_sha256": "253e09de54e192ee6ffe6edce17719c21aaf255be62809ca3319020143cf2fb7",
+  "frozen_round5_sources": "artifacts/round5-frozen-sources-before-round6",
+  "native_regression": "artifacts/round6-diagnosis/telemetry/audit.json",
+  "regression_sha256": "4f50ae489c43a2bcd53a9e4141898c037223861bf3ad18530a697633445cc5f1",
+  "scope": "Observational stage detection only; no actor, reward, model or native engine changes"
+}

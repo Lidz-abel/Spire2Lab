@@ -1,0 +1,23 @@
+flowchart TD
+    Entry[train_defect.py / train.main] --> Learner[学习器模型与优化器]
+    Entry --> Spawn[spawn run_actor]
+    Spawn --> Actor[actor / VecEnv]
+    Actor -->|reset 或 step：JSON stdin| Server[C# Server]
+    Server --> Session[RunSession.GetDecision / Choose]
+    Session --> Rules[游戏规则与异步 Pump]
+    Rules -->|下一个玩家选择| Decision[Decision 合法候选]
+    Decision --> Obs[Observation 编码]
+    Obs -->|二进制 stdout| Parse[protocol.parse / Obs]
+    Parse --> Receive[actor.receive：补奖励、处理结束]
+    Receive --> Batch[Ragged / collate_ragged]
+    Batch --> Policy[actor 模型：forward_phi / forward_all]
+    Policy -->|采样候选下标| Actor
+    Policy --> Trajectory[记录观察、动作、旧概率、价值、版本]
+    Receive --> Trajectory
+    Trajectory -->|切段或终局| Queue[轨迹队列]
+    Queue --> GAE[普通 GAE / macro GAE]
+    GAE --> PPO[PPO 多轮小批次更新]
+    Learner --> PPO
+    PPO --> Publish[publish 新权重与版本]
+    Publish -->|load_weights| Policy
+    PPO --> Checkpoint[latest.pt 训练检查点]

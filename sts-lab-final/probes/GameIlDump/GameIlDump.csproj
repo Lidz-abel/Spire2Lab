@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings>
+    <CecilPath Condition="'$(CecilPath)' == ''">$(HOME)/.nuget/packages/microsoft.net.illink.tasks/9.0.21/tools/net9.0/Mono.Cecil.dll</CecilPath>
+  </PropertyGroup>
+  <ItemGroup><Reference Include="Mono.Cecil"><HintPath>$(CecilPath)</HintPath></Reference></ItemGroup>
+</Project>

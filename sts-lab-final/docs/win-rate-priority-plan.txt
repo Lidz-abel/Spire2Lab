@@ -1,0 +1,196 @@
+Win-rate-first audit and next allocation
+========================================
+Date: 2026-12-06, Asia/Shanghai.
+Status: AUDIT AND PLAN ONLY. No new training/evaluation launched in this review.
+Primary objective: improve independent full-run Ironclad A10 win rate per
+elapsed hour, within the existing self-trained/no-hardcoded-actions scope.
+Evidence: artifacts/round7-planning/audit.json, raw R6 evaluations and logs.
+
+What is actually established
+-----------------------------
+R6 selected continuation model: 152/2048 = 7.4219%, Wilson95 [6.3646,8.6386].
+The SAME-seed parent: 40/2048 = 1.9531%, Wilson95 [1.4376,2.6486].
+Paired difference +5.46875 percentage points; 137 candidate-only versus 25
+parent-only wins. This supports a checkpoint improvement. It is not a linear
+forecast of another 5.47 points every 20M decisions.
+
+Final common 512-seed selection: continue 37, chain_heavy 36, long_horizon 6.
+Continue versus chain_heavy has 28 versus 27 exclusive wins (paired p=1).
+The current evidence does not establish continuation's superiority to chain
+heavy. It does establish that both sampled endpoints beat the long_horizon
+endpoint on these validation seeds. C changed four factors together; the
+failed bundle does not identify which individual factor caused the result.
+
+All expected updates, targets, evaluation rows and frozen identities were
+checked again. No NaN, stuck, stale, dropped or out-of-support selected value
+targets were recorded. Do not explain C's failure as numeric clipping or a
+broken optimizer without new evidence. Further C ablations are low priority
+for the user's current objective.
+
+Continue inherits R5's established chain curriculum. It is not a no-curriculum
+baseline. Keep its run_fraction .5, boss_fraction .5, boss_act_probs
+[.12,.24,.64], gamma 1, lambda/macro lambda .95, segment threshold 64,
+terminal victory bonus 2 (verified checkpoint config), Adam .00015, Muon .00030, 65,536 batch, 2 epochs.
+Do not lower LR merely because another model in the paper benefited later.
+
+The useful change is late-fight capability
+-------------------------------------------
+On the 2048 confirmation seeds:
+                                      Parent          Selected R6
+Reach Act3 first Boss                  60.55%          62.65%
+Survive first, given entry             36.61%          53.94%
+Win second, given entry                 8.81%          21.97%
+Mean HP fraction entering second       38.11%          46.09%
+Full-run wins                           1.95%           7.42%
+
+These are conditional populations with different decks/routes, not causal
+proof about a particular card or resource action. Current failures: 765
+before first Boss, 591 at first, 540 at second, 152 wins. At fixed earlier
+behavior, perfect second-fight play would yield 692/2048=33.79%; reaching
+30% solely there would require about 88.8% conditional second-fight wins.
+Therefore pursue improvements across both late fights and keep whole-run
+training; do not promise a last-Boss-only solution.
+
+Priority 1: exploit the proven training direction
+--------------------------------------------------
+Starting checkpoint:
+  artifacts/eval-a10-round6-continue-final/checkpoint.pt
+  v2587, 114,920,325 accepted decisions
+  SHA256 90b62f55909f47582bd7b5f0c13bb0d1fc58eed36e07d8a0a36ba686dd2daaf0
+Keep the same configuration and restored optimizer. Proposed allocation:
+two bounded +20M blocks, +40M total to this lineage (about 154.92M total).
+At the measured ~1188 SPS, each block takes about 4.7h, not including evaluation.
+Actual new throughput depends on other workloads; use measured rates.
+
+Evaluate the +20M checkpoint at a real process/engine boundary, with 512
+predeclared development seeds and the frozen R6 baseline on the same seeds.
+If no concrete integrity failure or clear paired deterioration, continue the
+second block without a new broad research phase. No improvement in one noisy
+512-seed set is not by itself a reason to abandon a still-learning policy.
+Do not use loss or practice success as an automatic quality selector.
+Finish the two-block budget, freeze the selected endpoint, then compare it
+against R6 on 2048 NEW matched confirmation seeds. Selection seeds and final
+confirmation seeds remain separate. No repeated confirmation extension until
+significance, and no reuse of the course holdout for scheduling.
+
+This turn proposes the two-block budget; it does not start an indefinite job.
+At the next execution, freeze the budget, checkpoint-selection rule and seed
+sets in one launch specification. Automate the bounded progression and final
+summary so completed stages do not wait for a manual morning status check.
+Retain finite-state/reward/action/provenance checks; do not repeat the completed
+native diagnosis or full three-arm preflight for unchanged training logic.
+
+Priority 2: cheap deployment candidates, bounded to <=1h initial setup/screen
+----------------------------------------------------------------------------
+The local upstream ability_test.py already supports probability ensembles.
+Test only two initial inference policies on the same 512 development seeds:
+  A. frozen R6 continue raw model (baseline);
+  B. equal action-probability average of R6 continue and chain_heavy endpoints.
+Use legal candidates, same public observation, same run-mode input and engine.
+Verify ensemble member SHA256s, candidate alignment, exact seed membership,
+finite scores and latency. Do not select a model by future outcome, seed ID,
+monster-specific rules or a hand-written card ranking.
+
+The existing generic eval wrapper's raw/single-checkpoint manifest contract
+does NOT describe an ensemble. Add a small explicit ensemble runner/manifest
+adapter and verify upstream evaluation flags (including observation version,
+future-content input and 20-turn evaluation stall threshold). No new network
+architecture is needed. Do not claim this pilot has already been run.
+
+If promising, confirm the frozen ensemble on new paired seeds before promoting
+it. If worse/uncertain, retain raw A, and do not expand into dozens of averaging,
+temperature and action-bias combinations. EMA is a possible later cheap pilot,
+not another required gate before continuing PPO. One positive ensemble result
+is useful for deployment even if it never becomes a training parent.
+
+A and B jointly win 64 of the 512 old selection seeds, but that 12.5% is an
+unavailable outcome-aware selector, NOT a measured ensemble success rate.
+Its only relevance is that the two policies have different successes.
+
+Priority 3: generic search pilot with an explicit time budget
+-------------------------------------------------------------
+Upstream game-v0.114.0/tools/future/run_search.py accepts IRONCLAD, reads
+checkpoint reward coefficients, provides zero-simulation parity and an
+Act3/Boss compute-scope filter. Reuse this path instead of building a new
+search system. A room/act filter allocates compute; actions still come from
+model priors, learned values and legal simulations, not card/monster rules.
+
+First check zero-search parity against native greedy replays and current
+observation version; clone/reseed behavior and hidden-information isolation.
+Keep reward reseeding enabled; the upstream --no-reseed-rewards option is
+documented as reproducing an old information leak and must NOT be used.
+Do not add map_bias or resource restoration. The current script has a rollout
+count but no verified approximately 5s hard wall-clock per-decision guarantee.
+Add/validate cancellation and greedy fallback before claiming that latency.
+
+Initial setup/feasibility time-box: 2h, not a promise all search integration
+fits in 2h. Start with 16 simulations, limit to Act3 Boss fights, enforce the
+5s budget, record p50/p95, timeout fraction and searches that change decisions.
+Use a separately declared small development pilot (e.g. 128 matched full runs)
+to screen gross benefit/cost; a small positive count is not proof of a gain.
+Project full evaluation wall time from pilot timings. Advance useful settings
+to 512 and then fresh independent confirmation; do not promise large search
+evaluations finish as quickly as greedy runs. If adaptation stalls or search
+hurts, stop the pilot and keep PPO moving. Expand search scope/budget only
+after benefit per elapsed hour is demonstrated.
+
+Search self-distillation is conditional on a successful search pilot. Generate
+fresh TRAINING-only states/labels, distill the improved distribution and resume
+PPO. No development/confirmation/diagnostic snapshots become training inputs.
+Report raw, ensemble and search-assisted full-run rates separately. All count
+as candidate applications under the previously allowed model-plus-search scope;
+none may be relabeled as a raw single-policy result.
+
+Resources: actual availability controls the schedule
+-----------------------------------------------------
+At the Dec6 inspection, two usable cards have other live Python/sglang workloads
+with substantial memory allocation. Only the third usable card is free.
+Zero instantaneous utilization does not mean a card is available. Do not stop
+or evict those jobs based on the win-rate-first instruction.
+
+One-card path now: <=1h ensemble feasibility/screen, then the bounded PPO
+continuation blocks, evaluating at block boundaries. Search code adaptation
+can proceed without GPU while PPO runs; GPU search tests run between blocks.
+If the cheap screen setup exceeds its budget, begin PPO and defer that screen.
+The existing three_gpu.py requires three exclusive devices and rejects any
+active GPU job. Do not bypass it. Prepare a small single-GPU workflow with a
+UUID-specific availability/ownership check, an actual resource smoke, separate
+run directories and owned-process cleanup. It must not touch the other jobs.
+Existing lower-level lab.py train/eval provides the core execution path.
+
+If all three cards become available:
+  GPU A: continue the confirmed R6 A lineage for +40M in bounded blocks.
+  GPU B: retain the near-tied R6 B lineage, its own original config/optimizer,
+         +20M then review before another block. This is a useful second chance,
+         not a claim that three independent runs speed up a single model.
+  GPU C: evaluations/ensemble/search pilots; keep this slot available for
+         prompt checkpoint comparisons instead of training a third weak recipe.
+This 2-train/1-evaluate allocation requires a versioned scheduler adaptation;
+the existing fixed three-learner driver does not implement it. No DDP work.
+
+Next 24-48h, contingent on launching and resources
+--------------------------------------------------
+First hour: freeze protocol and resource-specific runner; cheap ensemble pilot
+where feasible, without postponing PPO for speculative tooling.
+Next ~10-12h: two useful +20M PPO blocks with boundary evaluations/review.
+Remaining time: independent candidate confirmation and bounded search pilot
+if integration and latency checks pass. A 10-15% rate is a next-stage aspiration,
+not an expected outcome or a guaranteed consequence of +40M. Confirmed gains
+below that level still count. Do not extrapolate the last improvement linearly.
+
+If continued PPO has credible gains, allocate the next bounded budget there.
+If two blocks plateau, prioritize the successful inference/search candidate
+or revise data/learning strategy. Do not repeatedly double terminal reward,
+swap to the failed C bundle, or launch infrastructure work merely to stay busy.
+Course goal remains 30% by Dec21; retain Dec18 policy/search freeze and
+Dec19-20 untouched evaluation/demo preparation. No claim that 30% is assured.
+
+Sources and limits
+-------------------
+Primary local evidence: artifacts/a10-round6/audit.json and raw eval/log files;
+sources.lock.json fixed AlphaDefect snapshot; actual v0.114.0 run_search.py and
+ability_test.py. The paper supports PPO plus selective test-time search and
+checkpoint ensembles/distillation as established directions, not a forecast
+of this project's gains:
+https://arxiv.org/html/2611.31076v2 (Sections 2.4, A.2, B.3).
+Its Ironclad models, training budget and game version differ from ours.

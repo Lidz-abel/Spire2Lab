@@ -1,0 +1,77 @@
+Round 7: local single-4090 continuation
+======================================
+Date: 2026-12-06, Asia/Shanghai.
+User decision: use the remaining local 4090; defer remote .15 deployment and
+driver maintenance. Start formal training directly, without a separate smoke
+or repeated broad defensive checks. The initial smoke was stopped on request;
+its checkpoint is not the formal training parent.
+
+Execution
+---------
+tmux session: sts-a10-round7-4090
+Driver: scripts/single_gpu.py
+Protocol: configs/ironclad-round7-single-plan.json
+State: artifacts/a10-round7-4090/status.json
+Console: artifacts/a10-round7-4090/driver.console.log
+Per-stage consoles: artifacts/a10-round7-4090/*-train.console.log
+Training directories: runs/a10-round7-4090-block1 and ...-block2
+Existing read-only dashboard: http://127.0.0.1:8765 (select the current run).
+
+Only physical GPU UUID GPU-00000000-0000-4000-8000-000000000001 is exposed.
+It appears as cuda:0 inside this experiment. Other GPUs and the frozen policy
+service are untouched. CUDA/BF16 arithmetic passed on the selected adapter.
+No DDP; one learner with two actors and 16 native environments per actor.
+
+Budget and selection
+--------------------
+Parent: frozen R6 continuation, v2587, 114,920,325 accepted decisions.
+SHA256: 90b62f55909f47582bd7b5f0c13bb0d1fc58eed36e07d8a0a36ba686dd2daaf0
+Established parent result: 152/2048 (7.4219%), Wilson95 [6.3646,8.6386] percent.
+Two blocks of +20M decisions; block2 resumes block1 including optimizer state.
+Original learning/reward/model settings are inherited from the checkpoint.
+In particular, victory_reward is 2.0 in the actual checkpoint. An earlier
+planning paragraph saying 4 was inaccurate; no reward change is made here.
+Training seeds 707 and 708; live environments/snapshot pools restart at each
+process boundary. Changes are recorded in each branch-provenance.json.
+
+After block1, evaluate R6 and block1 on the same 512 new development seeds.
+Skip block2 only for a lower paired win rate with exact two-sided p < .01,
+or a concrete runtime/integrity failure. Otherwise train the second block.
+Evaluate block2 on the same development set. Select the highest victory
+count among baseline/block1/block2; ties favor baseline, then block1.
+If a new candidate wins selection, freeze it and evaluate candidate and R6
+on 2048 new paired confirmation seeds. Report rates, Wilson95 intervals and
+paired difference; do not repeatedly extend confirmation until significant.
+If baseline wins selection, retain it and omit unnecessary confirmation.
+The course final holdout is not used. Raw greedy results remain distinct from
+future ensemble/search experiments. No hardcoded gameplay rules are added.
+
+Timing and monitoring
+----------------------
+At historical ~1,200 accepted decisions/s, each block is ~4.6 hours; two
+blocks take ~9-10 hours plus startup, boundary evaluation and confirmation.
+Initial practical estimate: ~11-13 hours overall, to be revised from actual
+throughput. Starting around 19:40 Dec6 suggests results around 06:40-08:40
+Dec7. These are estimates, not guaranteed deadlines. Training wall cap is
+8 hours per block; 512-run evaluation cap 1 hour and 2048-run cap 3 hours
+per model. Budget exhaustion is recorded as failure, not successful completion.
+
+The driver retains targeted GPU ownership, finite-target/NaN/stuck monitoring,
+checkpoint boundary identity, exact evaluation seeds and low-disk checks.
+Full curriculum archive audits are deferred; no separate eight-update smoke
+gate delays formal training. Loss, entropy, KL, value targets, SPS and sampling
+statistics remain in log.jsonl and the existing dashboard.
+
+Resume task by reading status.json, tailing the current stage console and
+checking tmux pane status. Do not relaunch over an existing experiment.
+For a requested stop, create artifacts/a10-round7-4090/STOP_REQUEST; the
+driver only cleans up processes in its own launched process group.
+
+Remote .15 finding (deferred)
+-----------------------------
+NVML reports GPUs 1/2/3 idle, but each fresh UUID-isolated CUDA driver probe
+returns cuInit=999 and the combined BF16 test fails during initialization.
+Therefore visibility/idle state is not evidence of compute readiness. No
+remote training was started, no processes were killed, and no driver repair
+or reboot was performed. Evidence: artifacts/remote-3090-discovery/
+host15-cuda-preflight.json. Reusable read-only probe: scripts/probe_cuda_devices.py.

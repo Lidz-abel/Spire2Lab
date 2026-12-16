@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "status": "draft",
+  "parent": {"checkpoint": null, "sha256": null, "version": null, "total_steps": null},
+  "arms": [
+    {"name": "control", "device": "cuda:0", "seed": 606, "overrides": {}},
+    {"name": "candidate", "device": "cuda:1", "seed": 606, "overrides": {}},
+    {"name": "candidate_seed2", "device": "cuda:2", "seed": 607, "overrides": {}}
+  ],
+  "tie_break_order": ["control", "candidate", "candidate_seed2"],
+  "actors_per_arm": 2,
+  "envs_per_actor": 16,
+  "added_steps": 20000000,
+  "milestones_added": [10000000],
+  "baseline_runs": 512,
+  "milestone_runs": 256,
+  "final_runs": 512,
+  "confirmation_runs": 2048,
+  "target_win_rate": 0.01,
+  "train_hours": 6,
+  "eval_hours": 3,
+  "smoke_hours": 0.5,
+  "note": "Non-launchable template. Choose frozen parent and candidate overrides after reviewing Round5. Empty overrides are placeholders, not a claimed experimental intervention. Three independent learners, no DDP. Evaluation waits for a released GPU."
+}

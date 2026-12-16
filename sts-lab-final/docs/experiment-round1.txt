@@ -1,0 +1,66 @@
+自主实验第一轮：A10 胜率优先（2026-11-29）
+=======================================
+
+策略变更
+--------
+用户明确要求更积极地更新实验策略，以提升 A10 通关率为第一标准。
+此前单线续训、一次只改一个参数的计划已被本轮替代；现在比较成组策略的整体效果。
+先用独立通关结果筛选路线，再对有效组合做消融；不要求先证明每个单独参数的贡献。
+原 v32 模型及全部评测原样保留。当前实验不是从随机初始化重训，而是从相同 v32 分叉续训。
+
+共同条件
+--------
+起点：artifacts/eval-start-final/checkpoint.pt，v32，1049186 决策。
+三组均复制相同模型、Adam、Muon、未来读数头优化器、EMA；分叉前校验 SHA256。
+共同新训练 seed=101，避免简单重复初训 seed=0 的采样序列；活动环境/快照池重新启动。
+每组追加 2097152 决策，约 64 次更新，累计目标 3146338；上游批处理可略超预算。
+三组同时运行，每组 2 actors ×16 环境，学习/采样共享该组的 CUDA 设备 0、1、2。
+与旧基线分卡的资源配置不同，因此以同轮 control 为对照，不能把吞吐差异解释成策略收益。
+学习率仍为 Adam3e-4/Muon6e-4，batch32768/minibatch4096/epochs2；评测与奖励规则一致。
+没有打开训练加血、搜索或教师。原版无头宿主、A10、观测29、游戏规则不变。
+
+三组方案
+--------
+control：上游开训课程与学习参数不变，只采用本轮统一的算力布局、训练 seed 和预算。
+
+boss：针对当前第一幕 Boss 23.4% 通过率，增加相关训练覆盖。
+  boss_fraction .20 -> .45；Boss 幕比例 [.35,.55,.10] -> [.65,.30,.05]。
+  act1_fraction .08 -> .10；act2 .47 -> .20；act3 .10 -> .05；mix .15 -> .20。
+  act2_elite_share .574 -> .25，减少当前接近零胜的二幕精英课程。
+  上述是课程配置的抽样份额，不是保证最终采样步数占比；实际 cur 数据另行检查。
+
+build：继承 boss 的课程，同时试验更强的局外学习与探索。
+  run_fraction .50 -> .625（每个 actor 的整局环境数由8增至10，总整局环境由16增至20）。
+  macro_pi_coef 1 -> 2；ent_coef_macro .05 -> .08。
+  explore_probs：选牌 .12、休息 .15、商店 .08；相应 explore_temper [1.5,.1]。
+  使用上游 explore_offpolicy=true 的行为分布校正，不把改选动作假装成原策略采样。
+  目的：让模型更充分尝试跳牌、升级和商店选择，并加大它们对学习的影响。
+  上游曾在其他训练阶段怀疑较高 macro_pi_coef 会放大噪声；本轮将其作为待检验组合，
+  不假设更大一定更好，也不强行替玩家跳牌或升级。
+
+胜率与评测
+----------
+首要指标：相同独立种子下的 A10 整局通关数/局数。
+每组训练结束后跑 128 局，前缀 STSLAB_R1_VALID_，raw 贪心，loop_cut=true、stall_turns=20。
+输出胜率、95% Wilson 区间、楼层、进幕数、各 Boss 胜/场、全部决策回放。
+如任一组出现通关，三组再各跑 256 个全新 STSLAB_R1_CONFIRM_ 种子确认。
+任一评测发生卡住或样本不足则标记未完成，先诊断，不能从分母中静默剔除异常局。
+若三组通关数均为0，结论是“尚无胜率领先者”；楼层/Boss改善仅作为后续实验线索。
+单轮单训练seed、每组128/256局，少量通关或点估计差异不能直接证明统计优势。
+本轮不会自动替换 runs/ironclad-start 的基线模型，不会在预算耗尽后无限续训。
+
+监控与执行
+----------
+脚本：scripts/experiment_round.py（已启动；拒绝覆盖已有同名轮次）。
+配置：configs/experiments/a10-round1-{control,boss,build}.json。
+运行：runs/a10-round1-{control,boss,build}/。
+来源：各运行目录 branch-provenance.json、config-history.jsonl、monitor-session.json。
+计划：artifacts/a10-round1/plan.json。
+每组实时进度：artifacts/a10-round1/{control,boss,build}.json。
+整轮最终状态：artifacts/a10-round1/status.json；训练期间详细进度读取各组文件。
+驱动 PID：artifacts/a10-round1-service.json，检查 /proc/<pid>/cmdline 确认实际存活。
+驱动日志：artifacts/a10-round1-driver.console.log。
+各组训练/评测日志：artifacts/a10-round1/*console.log。
+看板：http://127.0.0.1:8765，实验列表选择 a10-round1-*；支持两组曲线对比。
+评测设备由本地 eval 的 --device、--envs 显式指定，每组使用自己的 GPU。
+同轮多组同时训练的实际耗时尚需首批吞吐估计，不套用原双GPU单实验吞吐。

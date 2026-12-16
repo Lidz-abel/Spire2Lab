@@ -1,0 +1,288 @@
+Round 7 retrospective: real gains, earlier-Boss regression, and next priorities
+=============================================================================
+Date: 2026-12-07, Asia/Shanghai.
+Scope: completed local single-4090 experiment a10-round7-4090. Retrospective
+only; no new training/evaluation launched and no client-service model switched.
+
+Decision
+--------
+Retain R7 block2 as the strongest independently confirmed raw-policy candidate.
+It wins 191/2048 = 9.3262%, Wilson95 [8.1417%,10.6629%]. On exactly the same
+confirmation seeds, R6 wins 137/2048 = 6.6895%, Wilson95 [5.6865%,7.8546%].
+The paired gain is +54/2048 = +2.6367 percentage points (+39.4% relative).
+Discordant outcomes: 147 new wins, 93 lost wins, 44 shared wins. Exact paired
+p=0.0005946; a 20,000-resample paired bootstrap gives [1.1719,4.1016] pp.
+This is a supported policy improvement, with material early-game regression.
+It is not a 30% solution, a proof of uniform improvement, or a guarantee that
+another 40M decisions will provide the same gain.
+
+Selected checkpoint:
+  runs/a10-round7-4090-block2/snapshot-final.pt
+  v3199, 155,045,910 cumulative accepted decisions
+  SHA256 f139d83419b6eaee4406c6c286dea4ca71383919f8eca74aa8e2186f96523664
+A second frozen copy is artifacts/eval-a10-round7-4090-selected-confirmation/checkpoint.pt.
+The Windows demonstration/policy service remains a separate frozen deployment.
+
+1. What ran and whether the result is valid
+-------------------------------------------
+Started Dec6 19:37:01; completed Dec7 06:48:28; tmux pane exited with code 0.
+Total elapsed 11h11m. Training took 9.462h; evaluations took 1.714h.
+The previous 11-13h end-to-end estimate was appropriate.
+
+Stage       Added decisions    Updates    End version    Training hours   SPS
+block1      20,063,120          306        2893           4.761            1171
+block2      20,062,465          306        3199           4.701            1185
+Total       40,125,585          612
+
+One UUID-selected local 4090, one PPO learner, two actors, 32 native engines.
+The model architecture, rewards, learning rates, optimizer type, GAE,
+segmentation and curriculum proportions were inherited. Model/optimizer state
+was restored at each boundary; live environments and snapshot pools restarted.
+Training seeds changed to 707 and 708. The separate initial smoke was cancelled
+on user request and was not used as a parent. Full training ran directly.
+
+The retrospective checked closed manifests, exact seed membership, A10 and
+IRONCLAD identity, absence of stuck evaluation rows, frozen checkpoint hashes,
+engine hashes, configuration hashes, contiguous learner versions, decision
+accounting and frozen execution-source identity. They agree. Closed training
+logs show zero NaN-skipped updates, stuck episodes, stale steps and dropped
+trajectories. No selected target was nonfinite or outside [-2.5,8]. Observed
+target extrema: block1 [-2.0889,6.5290], block2 [-2.0774,6.8183].
+Full compressed curriculum-archive replay audit remains deferred, as planned.
+These checks do not prove every game adapter or policy action is bug-free.
+No new GPU workload or broad defensive test suite was run for this review.
+
+2. Selection and independent confirmation must stay separate
+------------------------------------------------------------
+Common development seeds, n=512:
+  R6 parent       34 wins   6.6406%   Wilson95 [4.7907,9.1364]%
+  R7 +20M         42 wins   8.2031%   Wilson95 [6.1259,10.9029]%
+  R7 +40M         50 wins   9.7656%   Wilson95 [7.4861,12.6445]%
+Block1-parent paired p=.3663; block2-parent p=.05994 on this selection set.
+Selection alone would not establish a decisive gain. The predeclared rule
+selected block2 and evaluated it once on 2048 new paired confirmation seeds.
+That independent result supports the improvement. Block1 was not separately
+confirmed, so there is no independent estimate of the second block's isolated
+marginal benefit. This is one training lineage, not replicated training seeds.
+
+R6's earlier 152/2048=7.42% result used different seeds. The correct denominator
+for the current paired improvement is this round's 137/2048=6.69%, not 7.42%.
+Do not report the selected 9.77% development result as the final confirmed rate.
+The course final holdout was not used. R7 confirmation seeds are now consumed:
+future tuning informed by this review needs fresh independent confirmation.
+
+3. The progression funnel: late fights improved, earlier survival declined
+---------------------------------------------------------------------------
+All entries below use the same 2048 confirmation seeds.
+                                          R6             R7
+Reach Act2                                1843 (89.99%)   1759 (85.89%)
+Reach Act3                                1415 (69.09%)   1303 (63.62%)
+Reach Act3 first Boss                      1229 (60.01%)   1185 (57.86%)
+Reach Act3 second Boss                      667 (32.57%)    701 (34.23%)
+Complete run                               137 (6.69%)     191 (9.33%)
+Survive first Boss, conditional on entry    667/1229=54.27% 701/1185=59.16%
+Survive second Boss, conditional on entry   137/667=20.54%  191/701=27.25%
+Mean floor                                40.977         39.724
+
+The paired declines in reaching Acts2/3 have exploratory p-values .0000118
+and .0000263. The smaller change in reaching the first Act3 Boss is less clear
+(p=.110), as is the rise in reaching the second (p=.205). Conditional rates
+compare different survivor populations; they are not same-state combat trials.
+
+Death counts by act: R6 [205,428,1278], R7 [289,456,1112]. The net change is
++84 Act1 deaths, +28 Act2 deaths, -166 Act3 deaths, +54 victories. In R7,
+863 runs fail before the Act3 first Boss, 484 at the first, 510 at the second,
+and 191 win. Thus 994/1857 losses (53.5%) still occur at the final two Bosses.
+
+The product identity is win_rate = reach_first * survive_first_given_entry *
+survive_second_given_entry. Averaging over all six orders of replacing these
+three factors attributes the observed +2.64pp arithmetically to -0.29pp reach,
++0.69pp first-fight conversion and +2.24pp second-fight conversion. This is a
+descriptive decomposition, not a causal attribution to training mechanisms.
+
+4. Player-level diagnosis: earlier Boss readiness, not just travel attrition
+----------------------------------------------------------------------------
+Death location                    R6       R7       Change
+Act1 ordinary encounters           11       11          0
+Act1 elites                        59       73        +14
+Act1 Boss                         135      205        +70
+Act2 ordinary encounters           43       37         -6
+Act2 elites                       112       91        -21
+Act2 Boss                         273      328        +55
+Act3 ordinary encounters           79       49        -30
+Act3 elites                       107       69        -38
+Act3 Bosses                      1092      994        -98
+
+Most extra early deaths are at the Act1/2 Bosses. A blanket diagnosis that
+'elite routing got too aggressive' does not explain this pattern, especially
+because Act2 elite deaths decreased. Descriptive Boss conversion declined:
+Act1 1843/1978=93.18% to 1759/1964=89.56%; Act2 1415/1688=83.83% to
+1303/1631=79.89%. Encounter-specific entries are in review.json; examples:
+  Act1 LAGAVULIN_MATRIARCH: 304/324 to 274/315.
+  Act1 VANTOM: 306/335 to 286/330.
+  Act2 THE_INSATIABLE: 502/549 to 451/524.
+  Act2 KAISER_CRAB: 423/581 to 387/568.
+These strata are exploratory, with changed decks/routes and multiple comparisons.
+They are diagnostic targets, not a reason to hardcode encounter actions.
+
+Mean resources on Boss entry:
+                        HP fraction R6->R7    Potions R6->R7   Deck R6->R7
+Act1 Boss               84.24% -> 86.25%       1.55 -> 1.01     18.96 -> 18.16
+Act2 Boss               87.55% -> 88.54%       1.66 -> 1.19     23.35 -> 22.17
+Act3 first Boss         90.86% -> 93.15%       1.74 -> 1.49     27.60 -> 26.84
+Act3 second Boss        44.51% -> 48.01%       0.40 -> 0.31     27.46 -> 26.20
+
+More HP, slightly smaller decks and more upgrades do not translate into better
+Act1/2 Boss results. This motivates inspecting deck suitability, scaling versus
+immediate survival, card sequencing and potion allocation. It does not establish
+which one caused the regression. Potion inventories are lower despite more
+shop potion purchases (3402 -> 4706 aggregate purchases); these totals do not
+separate useful consumption, waste, route changes and inventory availability.
+Do not implement a fixed 'save potions until Boss' rule.
+
+Late-game improvement is not uniform either. Act3 first TEST_SUBJECT improves
+205/414=49.52% to 250/399=62.66%; first QUEEN is nearly unchanged,
+206/398=51.76% to 194/380=51.05%. All three second-Boss strata improve:
+AEONGLASS 44/198 -> 59/211; QUEEN 36/231 -> 62/261; TEST_SUBJECT 57/238 -> 70/229.
+Second-entry HP rises by 3.49pp overall and by 3.82pp among 345 seeds where both
+policies reach that fight. Even this matched-seed comparison is not matched-state.
+
+Recorded reward-card preferences also shifted substantially. Among offers,
+SPITE selection rises 27.89% -> 84.16%, STONE_ARMOR 12.21% -> 65.39%, while
+MOLTEN_FIST falls 41.48% -> 10.27%. These are offer-conditional aggregate
+frequencies, not card win rates or evidence those changes are good/bad. Offered
+alternatives, act and deck context differ. Do not turn them into pick/skip rules.
+
+5. Replay cases: what was actually seen, and what cannot be inferred
+-------------------------------------------------------------------
+Cases were selected as the first two seed IDs in each predefined outcome
+category, not by choosing the most dramatic action. Full records and decoded
+first action divergences are in review.json and case-action-review.json.
+
+CONFIRM_0021: R6 fails the second TEST_SUBJECT with 76/91 HP on entry; R7 wins
+that fight with 57/98 entry HP. Decks/relics differ (22 cards/14 relics versus
+27/18). 'Higher entry HP always wins' is contradicted as a simple heuristic.
+The first recorded action divergence is already in the opening combat: R6
+plays Defend, R7 ends the turn with one energy. The final win does not prove
+that particular End Turn action was better; many subsequent decisions differ.
+
+CONFIRM_0002: R6 wins the run, while R7 dies at the Act1 LAGAVULIN_MATRIARCH
+Boss after entering with 70/91 HP and one potion. Opening-combat divergence:
+R6 plays Bash on one TOADPOLE; R7 plays Strike on another. The compressed
+recorded public observations match before that decision, but no counterfactual
+rollouts were performed. We cannot identify a losing move from the endpoint.
+
+CONFIRM_0004: both policies lose the second AEONGLASS fight. R6 enters at
+20/100 HP with one potion; R7 at 15/100 with none. This illustrates a remaining
+resource-poor second-fight failure, not a complete explanation of all 510 such
+losses. The selected examples are diagnostic only and must not enter training.
+
+The 147 gained and 93 lost wins show substantial policy turnover. Only 44/137
+old wins are retained. This does not alone prove catastrophic forgetting:
+long trajectories amplify small action changes, and learned routes/builds vary.
+It does motivate measuring preservation of broad competence while improving
+late-game play. An outcome oracle choosing between R6 and R7 would win 284/2048
+(13.87%); that oracle is unavailable and is NOT an ensemble win-rate estimate.
+
+6. Learning dynamics and compute efficiency
+--------------------------------------------
+All 612 PPO updates used two epochs. Approximate KL stayed around .009-.011
+(window means), clipping fraction around .068-.078. Combat explained variance
+was about .92-.93; macro explained variance about .77-.79. Value loss increased
+from .0418 in the first block's first50 updates to .0557 in block2's last50;
+macro value loss .0405 -> .0629. Changing targets/state distributions mean this
+increase alone does not diagnose divergence or overfitting. Numeric checks and
+independent wins give no evidence of optimizer collapse.
+
+Action entropy .624 -> .604 and macro entropy .409 -> .373 show modest changes,
+not a collapse to deterministic actions. Map entropy is low (~.08-.10), but
+without conditional action analysis this is not proof of a map-policy defect.
+The categorical value-head mixing coefficient hl_beta stayed zero; its auxiliary
+loss is not evidence the deployed scalar-value estimate switched to that head.
+
+Actual accepted data shares are stable: full-run ~53.7-53.8%, Act3 chain
+~17.4-17.6%, Act3 second-only ~2.45-2.60%, Act1 Boss ~3.0%, Act2 Boss ~5.5%.
+The 64% configured Act3 boss_act_probs is a conditional sampler setting, not
+64% of all accepted learning data. Full-run trajectories also contain early
+Boss states, so 'Act1 had no training' would be false. However the mixed practice
+allocation is a plausible lever for restoring earlier-Boss competence.
+
+About 88.6% of logged collect+learn time was collection; learning ~11.4%.
+Collection includes simulation, actor inference and synchronization, so this
+does not by itself prove CPU saturation. Accelerating learner math alone has a
+limited payoff under the current timing split (even eliminating all learner
+work would imply only ~1.13x if everything else stayed fixed). Extra GPUs are
+better evaluated for actor/throughput scaling or useful independent candidates
+before investing in DDP. This review did not benchmark either change.
+
+7. Recommended next round, ordered by expected practical value
+--------------------------------------------------------------
+A. Keep R7 block2 as the training parent and preserve R6 as a frozen comparison.
+Do not restart from scratch, deploy hand-coded decisions, or silently replace
+the live-client model. Primary metric remains independent full-run A10 wins.
+
+B. One bounded, cheap inference candidate: equal action-probability ensemble
+of R6 and R7, screened on NEW development seeds, with latency recorded. Their
+complementarity makes it worth testing, not a guaranteed improvement. Existing
+upstream ensemble support needs an explicit multi-checkpoint manifest adapter.
+Time-box implementation/screening to roughly one hour; if it is not ready,
+proceed with PPO instead of blocking training on tooling. A confirmed ensemble
+would be a separate inference policy, not a better raw PPO checkpoint.
+
+C. Main PPO candidate: +20M from R7 with earlier-Boss practice rebalanced.
+Suggested bundle: boss_act_probs [.24,.32,.44], retaining run_fraction=.5,
+boss_fraction=.5 and boss_chain_share=1. Keep reward coefficients, gamma=1,
+lambda=.95, 64-step segments, learning rates and architecture unchanged.
+This increases earlier-Boss practice while keeping whole runs and late chains.
+It tests a targeted hypothesis, not a proven remedy. On the one free card,
+evaluate the frozen R7 baseline and new candidate on common 512 NEW development
+seeds; independently confirm a selected improvement on 2048 NEW seeds. Record
+Act1/2 Boss conversion and Act3 chain conversion as secondary diagnostics.
+Choose based on full-run wins even if a secondary metric moves the other way.
+Expected budget remains ~4.7h training plus evaluation, rather than committing
+another unchanged +40M before reviewing its result.
+
+D. Bounded same-state analysis of early Bosses can distinguish combat policy
+from state quality: compare frozen policies on the same native development
+states, with public information only. Existing R7 cases are diagnosis-only;
+never convert evaluation snapshots into training data. Limit this diagnostic
+work to cases that can change the next training decision; no broad debugging
+campaign is justified by healthy runtime logs.
+
+E. Continue the generic public-information search pilot for late fights only
+if cheap ensemble/rebalanced PPO does not supply sufficient gains. Preserve
+hidden-information reseeding, enforce the approximately 5s decision budget,
+and compare zero-search parity plus a small matched development screen before
+larger evaluations. Search/distillation remains an untested opportunity here.
+Do not add monster-specific action rules or claim a measured search benefit.
+
+8. What reaching 30% would require
+----------------------------------
+Current confirmed point estimate is 9.33%; the remaining gap is 20.67pp.
+With the current 701/2048 second-Boss arrival rate, a last-fight-only solution
+would need 87.65% conditional second-fight wins, versus 27.25% today. Merely
+restoring a few early wins or indefinitely scaling the current recipe is not
+a convincing complete route to 30%.
+For planning, 70% reach-first * 75% first-fight survival * 57.2% second-fight
+survival is approximately 30%. These are illustrative joint requirements,
+not measured forecasts or individually interchangeable guarantees.
+
+The next result should establish whether a targeted practice change improves
+over 9.33% without surrendering the late-game gains. Do not forecast an exact
+number of remaining training rounds from two noisy increments. Course target
+remains Dec21, with Dec18 policy freeze and Dec19-20 final untouched evaluation
+and demo preparation. No scheduling or new experiment was launched in this
+retrospective.
+
+Artifacts and reproduction
+---------------------------
+artifacts/round7-review/review.json: hashes, paired statistics, funnel, resources,
+  encounter counts, configuration deltas, training windows and cases.
+artifacts/round7-review/case-action-review.json: decoded first action divergences.
+artifacts/round7-review/results.svg: standalone selection/confirmation/funnel figure.
+artifacts/round7-review/learning-curves.svg and learning-curves.csv: 612 updates.
+scripts/review_round7.py: numerical report; NumPy required, Matplotlib optional.
+scripts/review_round7_cases.py: replay case extraction, standard library only.
+scripts/plot_round7_svg.py: offline SVG/CSV export, standard library only.
+The plotting package was unavailable and dependency download failed; no training
+environment packages were modified. SVG exports have no network dependency.

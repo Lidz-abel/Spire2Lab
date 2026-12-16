@@ -1,0 +1,39 @@
+{
+  "upstream_commit": "f77831b6ea77b8ece32daf1912154ae081da875c",
+  "base": "references/AlphaDefect-Public/game-v0.114.0/tools/remote/ironclad/train_config.json",
+  "startup_recipe": "references/AlphaDefect-Public/zh/铁甲战士决策记录.md entry 1",
+  "start_overrides": {
+    "run_dir": "runs/ironclad-start",
+    "actors": 4,
+    "envs_per_actor": 16,
+    "actor_device": "cuda:1",
+    "learner_device": "cuda:0",
+    "learner_compile": false,
+    "batch_steps": 32768,
+    "minibatch": 4096,
+    "grad_accum": 1,
+    "lr": 0.0003,
+    "muon_lr": 0.0006,
+    "act1_boss_reward": 0.5,
+    "boss_fraction": 0.2,
+    "boss_act_probs": [
+      0.35,
+      0.55,
+      0.1
+    ],
+    "act2_fraction": 0.47,
+    "act2_elite_share": 0.574,
+    "mix_fraction": 0.15,
+    "total_steps": 1048576,
+    "save_every": 5,
+    "distill_on": false,
+    "distill_coef": 0.0,
+    "search_kl_coef": 0.0,
+    "search_collect_rooms": "",
+    "combat_anchor_coef": 0.0
+  },
+  "model_overrides": {
+    "recycle": false
+  },
+  "note": "Startup optimizer/curriculum; current v0.114.0 observation format 29 retained. Not an exact historical format-28 reproduction. Other flags inherit the published Ironclad configuration. First start capped at 1,048,576 steps, not a convergence claim."
+}

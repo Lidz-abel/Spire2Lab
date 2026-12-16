@@ -1,0 +1,235 @@
+完整调用链学习：AlphaDefect 与 sts2-sim
+======================================
+
+日期：2026-11-27
+依据：sources.lock.json 中固定的两份源码，未采用相邻旧项目实现。
+性质：源码追踪，不是实际运行记录；本次没有启动训练或完成原版对拍。
+本文 A/ 代表 references/AlphaDefect-Public/，S/ 代表 references/sts2-sim/。
+行号针对固定提交；AlphaDefect 默认分析仓库根目录，不混用版本子目录。
+
+一、先建立全图
+--------------
+
+AlphaDefect 同时运行三类循环：
+  1. C# 游戏进程：推进规则，遇到玩家选择暂停，收到动作后继续。
+  2. Python actor：管理多个游戏进程，批量推理，记录经验，送采样队列。
+  3. Python learner：取经验，计算优势，做 PPO 更新，发布新权重。
+
+主链：
+  train_defect.py -> train.main -> spawn run_actor -> _actor_loop -> VecEnv
+  -> dotnet Sts2Headless.dll serve -> Server -> RunSession -> 游戏规则
+  -> Decision -> Observation -> 二进制 stdout -> protocol.parse -> Obs
+  -> Ragged/collate_ragged -> PolicyValueNet -> 候选下标
+  -> JSON stdin -> Server.step -> RunSession.Choose -> 下一 Decision
+  -> actor.receive 计算奖励 -> Trajectory -> 进程队列
+  -> learner GAE/PPO -> publish -> actor.load_weights -> 下一轮采样。
+
+注意：这是原版无头宿主的公开训练链。它并没有隐式调用 sts2-sim。
+CombatSolver 也不是这条最小训练链的必需启动组件。
+
+二、从入口到第一个观察
+----------------------
+
+1. 配置与学习器初始化
+  A/python/train_defect.py 导入并调用 sts2rl.train.main。
+  A/python/sts2rl/config.py:562 TrainConfig.from_args：默认配置、JSON、CLI 覆盖。
+  A/python/sts2rl/train.py:628 main：保存配置、设种子、创建 PolicyValueNet 等。
+  入口虽叫 train_defect，角色由 cfg.character 决定。
+  但 actor.start 的整局 ascension 写死为 10；改角色不等于改成 A0 训练。
+  main 会检查 run_dir/latest.pt 并恢复；从头训练需要新输出目录。
+
+2. 发布初始权重并启动采样器
+  A/python/sts2rl/train.py:45 publish：写临时文件，再原子替换。
+  A/python/sts2rl/train.py:959 起：选择权重文件路径、首次发布、创建队列和进程。
+  :972 每个 actor 的入口是 run_actor；使用 multiprocessing spawn。
+  actor 的模型用于无梯度推理；learner 的模型负责反向传播。
+
+3. 每个 actor 管理多个环境
+  A/python/sts2rl/actor.py:596 _actor_loop；:677 创建 VecEnv。
+  A/python/sts2env/env.py:31 _Process；:149 VecEnv。
+  每个环境一个 dotnet 子进程，以隔离游戏全局单例状态。
+  :187 send、:203 send_step、:206 recv_ready 支持异步收发；
+  actor 将已返回的环境凑批推理，不要求所有游戏同时到达下一步。
+
+4. reset 创建整局或练习战斗
+  A/python/sts2rl/actor.py:688 start(i)：整局环境请求 mode=run；
+  练习环境请求 mode=combat，起点来自课程或快照池。
+  整局请求包含 character、ascension、seed，以及配置控制的额外字段。
+  A/engine/Sts2Headless/Program.cs：程序集注册、Bootstrap、词表、serve。
+  A/engine/Sts2Headless/Bootstrap.cs：初始化异步 Pump、Godot/UI 替代等。
+  A/engine/Sts2Headless/Server.cs：reset 分发到 RunSession.Start/StartCombat。
+  A/engine/Sts2Headless/Engine/RunSession.cs:176 Start -> :203 Begin。
+  原版规则来自匹配版本 sts2.dll；宿主负责把规则运行组织成决策接口。
+
+5. 游戏推进到需要玩家回答的位置
+  A/engine/Sts2Headless/Engine/RunSession.cs:358 GetDecision -> :392 GetDecisionOnce。
+  先排空当前可执行异步任务，再检查终局、待处理选择以及当前房间。
+  卡牌选择、奖励等弹出选择可能优先于普通战斗动作。
+  A/engine/Sts2Headless/Pump.cs 的 RunUntilIdle/Start 推进可执行任务；
+  等待玩家回答的任务仍然挂起，不会凭空替玩家完成选择。
+
+三、一次决策的来回
+------------------
+
+6. 当前合法动作由环境生成
+  A/engine/Sts2Headless/Engine/RunSession.cs:673 CombatDecision：
+    遍历手牌，检查 CanPlay 和合法目标，绑定 TryManualPlay(target)；
+    遍历可用药水和目标；加入结束回合动作。
+  每个候选有动作类型、所引用的实体，以及实际执行委托。
+  网络返回的是本次候选列表中的下标，不是永久的卡牌 ID。
+  地图、奖励、事件等也转换成各自决策类型和候选。
+  自动领取、唯一动作自动处理等配置会影响哪些选择暴露给模型。
+
+7. Observation 编码及进程通信
+  A/engine/Sts2Headless/Engine/Observation.cs：Build/Encode/Serialize。
+  A/python/sts2env/protocol.py:170 Obs；:213 parse。
+  数据包括 header、实体整数/浮点特征、候选整数/浮点特征及可选附加数据。
+  header 标记 done、victory、in_combat、stuck、血量、楼层等。
+  公开观察与 privileged 价值输入分开；调试或快照信息不等于策略输入。
+  未知抽牌顺序不能作为公开策略特征直接使用。
+  Python -> C#：一行 JSON，例如 {"op":"step","action":0}。
+  C# -> Python：4 字节小端长度 + 二进制帧；错误帧另有错误标记。
+  普通日志发 stderr，避免污染 stdout 协议。
+  step 返回的是 Obs，不是现成的 Gym (obs, reward, terminated, ...) 元组。
+  协议存在兼容版本；不能只看到 FORMAT_VERSION 常量便假定所有角色相同。
+
+8. 模型评分并选动作
+  A/python/sts2rl/features.py:169 Ragged；:271 collate_ragged。
+  把不同环境数量不等的实体、候选组织成批次。
+  A/python/sts2rl/actor.py:991 调用 net.forward_phi。
+  A/python/sts2rl/model.py:521 forward_phi -> :528 forward_all -> :337 _encode。
+  实体嵌入与 Transformer 生成表示，结合候选引用的实体，对每个候选评分。
+  战斗与局外候选使用各自评分分支，填充位置的 logits 被屏蔽。
+  Categorical(logits) 通常进行采样；特定配置可修改采样行为。
+  输出包含动作 logits 和价值 V；V 预测训练回报，不是天然校准的胜率。
+  采样器使用 torch.no_grad，不在这里执行梯度更新。
+  forward_infer 是另一个评估/搜索路径，不要误当作当前训练主入口。
+
+9. 动作返回游戏，结算到下一个决策点
+  A/python/sts2rl/actor.py:1244 env.send_step(i, a)。
+  A/engine/Sts2Headless/Server.cs：检查下标，再调用 Choose。
+  A/engine/Sts2Headless/Engine/RunSession.cs:446 Choose：
+    Pump.Start(d.Choices[index].Run) -> 后处理 -> GetDecision。
+  对出牌而言，规则引擎负责费用、效果、遗物/能力钩子及后续选择。
+  一次 step 是一次玩家选择：可能只是选一张牌，也可能结束回合后结算整段敌方行动。
+  因而“每个 step”不等于一个动画帧、一整回合或一场战斗。
+
+例子（示意，不是实际运行日志）
+  本次候选：0=打击→敌人甲，1=防御，2=结束回合。
+  模型采样 0 -> C# 执行这张打击 -> 扣能量、结算伤害与钩子。
+  返回的候选可能变成 0=防御，1=结束回合。
+  下一次再发送 0 就是打防御，不能缓存“0 永远代表打击”。
+  若出牌触发弃牌选择，下一帧先回答弃牌，再恢复普通出牌流程。
+
+四、经验如何变成更新
+--------------------
+
+10. 奖励主要在 Python 采样器计算
+  A/python/sts2rl/actor.py:782 receive；:1477 _finish。
+  选择动作时先保存 obs、action、logp、行为概率 logp_mu、V、版本，奖励占位为 0。
+  下一观察到达后，对照血量、楼层、战斗结束等变化，把配置规定的奖励补到轨迹。
+  结束时再处理整局胜利、练习战斗胜负等终局奖励。
+  游戏规则只告诉我们发生了什么；训练配置规定哪些变化应当奖励或惩罚。
+  不能脱离具体配置，把每次伤害/每张好牌都说成有固定正奖励。
+
+11. 轨迹通过队列送给 learner
+  A/python/sts2rl/actor.py:1443 _steps；:1468 send_segment；:1477 _finish。
+  轨迹含观测、动作、采样概率、价值、奖励、权重版本、macro 标记和 boot 等。
+  长整局可在满足长度条件后的地图决策边界切段，boot 使用边界处预测价值。
+  切段不是死亡/通关；真正结束的轨迹尾部使用 boot=0。
+  战斗练习的战斗结束即 episode 结束；整局里的普通战斗结束通常接奖励/地图。
+  EngineError、stuck、步数上限有单独处理；不能假定这些轨迹全部自动排除学习。
+  队列有容量限制，采样过快会受到背压。
+
+12. 计算优势，再做 PPO
+  A/python/sts2rl/train.py:53 gae；:326 gae_macro；main 内的采样/更新循环。
+  learner 按决策步数收集 batch，检查策略版本滞后，计算回报和优势。
+  普通 GAE 把后续奖励及价值预测组合成每步优势。
+  macro GAE 将相邻局外决策之间的奖励聚合，沿局外决策序列传播回报；
+  这样拿牌、走路线也能从之后的战斗获得学习信号，而非仅看选择瞬间奖励。
+  macro 标记见 A/python/sts2rl/features.py:389 macro_rows。
+  更复杂的跨段 macro_defer 等是配置分支，不能默认每个实验都启用。
+  新网络重算所选动作概率，对比实际行为策略记录的旧概率形成 PPO ratio；
+  结合裁剪策略损失、价值损失、熵及配置启用的辅助损失进行反向传播。
+  :452 guarded_step 负责梯度相关检查/裁剪与优化步骤。
+  PPO 并不是仅在整局通关后更新一次，也不是收到一个动作就更新一次。
+
+13. 发布权重并继续采样
+  A/python/sts2rl/train.py:1543 递增版本；:1555 publish。
+  A/python/sts2rl/actor.py:521 load_weights；主循环定期检查新文件并热加载。
+  游戏可以继续进行，不必因权重更新从第一层重新开始。
+  因为采样与学习异步，轨迹保留每步旧概率和版本，learner 也控制版本滞后。
+  :433 save_checkpoint 保存模型、优化器、配置、版本等训练状态。
+  checkpoint 不等于保存全部环境进程、进行中的轨迹与随机状态的逐步续演快照。
+
+五、整局经验如何提供练习起点
+----------------------------
+
+  A/python/sts2rl/curriculum.py 的 SnapshotPools，以及 actor.receive/start。
+  整局遇到合适战斗入口时保存玩家状态，实践中还检查地图到战斗的对应关系。
+  练习环境抽取起点，构建战斗并重新采样动作，产生新的 PPO 经验。
+  这不是把历史动作轨迹拿来无限重播的经验回放池。
+  玩家起点快照、搜索用 save/load、learner 的 .pt checkpoint 是三种不同对象。
+  搜索、额外标签、辅助损失、评估器是可选支路，初读可先跳过。
+
+六、sts2-sim 对应的完整规则调用链
+---------------------------------
+
+  README 示例：ModelDb.Init -> 生成 acts -> new RunState
+  -> Player.CreateForNewRun(Ironclad, run) -> new RunDriver(run, decisions)
+  -> RunAsync(maxFloors)。
+
+  S/src/Sts2Sim.Core/Runs/RunDriver.cs:113 RunAsync -> :148 RunCoreAsync：
+    :275 await ChooseMapPointAsync -> 进入选中的房间 -> 按房间类型分发。
+    战斗：:627 DriveCombatAsync。
+    事件：:773 DriveEventAsync；商店：:929 DriveShopAsync。
+    休息：:748 DriveRestSiteAsync；奖励：:1027 ResolveRewardsAsync。
+    宝箱遗物、幕起点以及嵌套选牌另有相应回调。
+
+  战斗细链：
+    CombatRoom/CombatEngine 初始化战斗与回合
+    -> RunDriver:694 await ChooseCombatActionAsync(engine.State)
+    -> 外部决策源返回 CombatDecision
+    -> PlayCard 分支校验动作，再调 CombatEngine.PlayCardAsync
+    -> CombatEngine.PlayCardWithResultAsync
+    -> CardModel.PlayWithResultAsync -> PlayInternalAsync -> 具体卡牌 OnPlay
+    -> 规则效果/钩子 -> CheckWinCondition -> 下一次 ChooseCombatActionAsync。
+  结束回合调 EndPlayerTurnAsync；药水分支调 PotionCmd.Use。
+  战斗结束后 ResolveOutcomeAsync -> 领奖回调 -> 回到整局地图/房间循环。
+
+  对应源码：
+    S/src/Sts2Sim.Core/Combat/CombatEngine.cs:250 出牌，:271 结束回合。
+    S/src/Sts2Sim.Core/Models/CardModel.cs:1103 与 :1139 出牌主控。
+    S/src/Sts2Sim.Core/Runs/IRunDecisionSource.cs 全部决策回调及默认行为。
+
+  这个接口的 await 就是外部策略接入点：
+    状态 -> 编码 -> 等待外部动作 -> 解码成 C# 语义动作 -> 回调返回 -> 游戏继续。
+  同进程简单策略可以直接返回 Task.FromResult；跨进程服务需要自己把等待接起来。
+  上述“跨进程桥接”是我们可以采用的设计，不是声称当前公开库已经提供同等服务。
+
+  已有编码辅助：
+    S/src/Sts2Sim.Core/Rl/ObservationEncoder.cs:313 EncodeCombatDecision。
+    S/src/Sts2Sim.Core/Rl/ActionDecoder.cs:138 DecodeCombatChoice。
+  采用固定动作槽/掩码，与 AlphaDefect 的动态候选协议不同。
+  原有基础观察和动作覆盖有局限，详见 environment-study.txt，不能直接套用原网络。
+  接口仅强制地图、战斗两个方法；其余选择有默认策略。
+  想训练整局策略，必须逐项确认奖励、商店、事件、休息、选牌、宝箱等控制权。
+  RunDriver 还有可选自动药水等行为；学习“网络做了什么”时也要记录这些配置。
+
+七、据此理解我们后续要做什么
+----------------------------
+
+  先选定规则后端与版本，再验证“观察 -> 动作 -> 下一观察”的最小闭环。
+  每次暂停应能记录决策类型、公开状态、合法动作、选中动作和终局原因。
+  若选原版宿主：复用已有进程协议，再调整角色、难度和训练配置。
+  若选 sts2-sim：复用 RunDriver 和决策回调；补整局服务、完整观测/动作以及 Python 接口。
+  后者不能只把 cfg.engine 改成一个新名字：公开 env.py 的 csharp 指原版宿主。
+  AlphaDefect 的 Sts2SimServe reset 仅接受 transplant，属于战斗搜索服务，
+  不等于已经公开了可直接替换的整局 reset/run 训练服务。
+
+建议按以下顺序对照源码阅读，不从复杂 PPO 配置开始：
+  RunSession.GetDecision/Choose -> Server -> Sts2Env/protocol
+  -> actor.start/receive/推理 -> model.forward_all -> _steps/_finish -> train.main。
+  然后对照 RunDriver/IRunDecisionSource，辨认两种后端在“交出决策权”处的差异。
+
+本次验证范围：源码与调用关系核对、文档路径检查；未运行游戏、PPO 或性能测试。

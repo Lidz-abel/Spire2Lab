@@ -1,0 +1,194 @@
+{
+  "status": "launch_ready_preflight_passed",
+  "date": "2026-12-01",
+  "execution_document": "docs/experiment-round5-plan.txt",
+  "objective": "Increase independent unmodified Ironclad A10 full-run win rate through learned chain/resource behavior; no hardcoded action rules.",
+  "training_seed": 505,
+  "require_shared_parent": true,
+  "require_full_step_budget": true,
+  "validation_prefix": "STSLAB_R5_VALID_",
+  "confirmation_prefix": "STSLAB_R5_CONFIRM_",
+  "arms": [
+    {
+      "name": "continue",
+      "parent_checkpoint": "artifacts/eval-a10-round4-lower_noise-final/checkpoint.pt",
+      "parent_sha256": "73688a6b1949ad25ea5f1665fcd56eb4b9787211188e1d046fdaf9d9b850740a",
+      "parent_version": 1975,
+      "parent_steps": 74794646,
+      "overrides": {
+        "room_log": 0.02,
+        "run_replay_frac": 0.01
+      }
+    },
+    {
+      "name": "chain_curriculum",
+      "parent_checkpoint": "artifacts/eval-a10-round4-lower_noise-final/checkpoint.pt",
+      "parent_sha256": "73688a6b1949ad25ea5f1665fcd56eb4b9787211188e1d046fdaf9d9b850740a",
+      "parent_version": 1975,
+      "parent_steps": 74794646,
+      "overrides": {
+        "room_log": 0.02,
+        "run_replay_frac": 0.01,
+        "boss_fraction": 0.5,
+        "boss_act_probs": [
+          0.12,
+          0.24,
+          0.64
+        ],
+        "act2_fraction": 0.27,
+        "act2_elite_share": 0.85,
+        "mix_fraction": 0.05,
+        "probe_share": 0.1,
+        "second_boss_share": 0.2,
+        "boss_chain_share": 1.0,
+        "boss_pq_weight": false,
+        "boss_loss_power": 0.0,
+        "snapshot_pool": 1024
+      }
+    }
+  ],
+  "added_steps_per_arm": 20000000,
+  "target_cumulative_steps": 94794646,
+  "milestone_runs_by_steps": {
+    "84794646": 256
+  },
+  "post_final_confirmation": {
+    "runs": 2048,
+    "tie_break_arm": "continue"
+  },
+  "recommended_driver_arguments": {
+    "train_hours": 6,
+    "eval_hours": 2,
+    "max_steps": 94794646,
+    "milestones": [
+      84794646
+    ],
+    "milestone_runs": 256,
+    "final_runs": 512,
+    "confirm_runs": 0
+  },
+  "baseline_runs": 512,
+  "budget_description": "Bounded 20M added decisions per arm, 6h training cap plus 2h evaluation reserve; short budget is incomplete.",
+  "training_note": "Round5: same v1975 parent and optimizer, original late curriculum versus more chain/second-boss exposure and uniform snapshot selection; no policy heuristics, rewards or game-rule changes.",
+  "fixed_optimization": {
+    "lr": 0.00015,
+    "muon_lr": 0.0003,
+    "batch_steps": 65536,
+    "minibatch": 4096,
+    "epochs": 2,
+    "grad_accum": 1,
+    "fh_lr": 0.0001
+  },
+  "resource_plan": {
+    "training_devices": [
+      "cuda:0",
+      "cuda:1"
+    ],
+    "evaluation_device": "cuda:2",
+    "actors_per_arm": 2,
+    "envs_per_actor": 16,
+    "run_fraction": 0.5,
+    "ddp": false
+  },
+  "environment_sha256": "3773be85f2de694220e2e2d24a9f43f64ef7437b559df555c67d723d3389fd7a",
+  "sampling_hypothesis": {
+    "scope": "Practice reset probabilities conditional on pools being available; not actual learner step shares.",
+    "old_chain_reset_fraction": 0.0588,
+    "experimental_chain_reset_fraction": 0.2304,
+    "old_second_reset_fraction": 0.036,
+    "experimental_second_reset_fraction": 0.064,
+    "experimental_chain_fresh_step_planning_range": [
+      0.08,
+      0.15
+    ]
+  },
+  "required_before_launch": [
+    "Implement common observational logging of source episode/state/deck IDs, per-stage resources, sampled IDs and stage outcomes; no policy RNG or reward changes.",
+    "Record unique source counts, replay frequencies, pool sizes/evictions and actual accepted learner exposure; distinguish actor-only records.",
+    "Version/hash local actor instrumentation outside references; validate counters, finite restore, shutdown flush, and logging-on/off observation/action parity on fixed cases.",
+    "Measure two simultaneous eight-update resume smoke runs and memory/SPS with the 1024-entry pool; do not use smoke weights as parents.",
+    "Record seed provenance and exclude all validation/confirmation/diagnostic snapshots from training inputs.",
+    "Prepare round-independent execution/audit/summary wrapper; preserve frozen round4 execution scripts. The current round4 wrapper and summarizer hardcode round4 paths and the 1024-run target.",
+    "New baseline and both formal runs use the same engine and actor instrumentation; initialize independent empty pools; no hidden warm-start bank.",
+    "Attach actual passed preflight/provenance evidence before using long_run.prepare; current driver does not enforce this plan status field."
+  ],
+  "no_hardcoded_policy": {
+    "fixed_card_or_monster_rules": false,
+    "automatic_defense_rule": false,
+    "hp_or_potion_injection": false,
+    "reward_change": false,
+    "search_during_this_block": false,
+    "diagnostic_states_as_training_data": false
+  },
+  "evaluation_protocol": {
+    "selection": "One final 512-run comparison; most victories wins, ties continue. If both zero, explicitly skip confirmation and diagnose.",
+    "confirmation": "Selected frozen final candidate and shared v1975 parent, same 2048 fresh development seeds each, raw policy.",
+    "report": [
+      "wins/runs",
+      "Wilson 95% CI",
+      "paired discordant wins",
+      "exact paired comparison",
+      "decision budget and wall time"
+    ],
+    "holdout": "Reserve separate >=1000 untouched seeds for course acceptance; no development trajectories become demonstrations."
+  },
+  "targets": {
+    "interpretation": "Planning targets, not promises or statistically established effects.",
+    "confirmation_win_rate": 0.01,
+    "confirmation_min_wins": 21,
+    "stretch_win_rate": 0.03,
+    "second_boss_conditional_success": 0.1,
+    "chain_practice_success_reference": 0.005,
+    "promotion": "Full-run paired evidence over parent; favorable practice/loss/HP alone does not promote a candidate.",
+    "course_goal": {
+      "by": "2026-12-21",
+      "win_rate": 0.3,
+      "fresh_runs_min": 1000,
+      "confidence_interval": "Wilson 95%"
+    }
+  },
+  "review_policy": {
+    "at_2M": "Sampling coverage and exposure check, no performance selection or silent mid-run changes.",
+    "at_10M": "Paired 256-run development evaluation plus health/earlier-act retention; zero wins alone is not an early-stop rule.",
+    "at_20M": "Final pair then frozen candidate-parent confirmation; decide further bounded budget from evidence.",
+    "automatic_stop": "Nonfinite update, stuck/engine error, provenance failure or resource failure; preserve diagnostic record.",
+    "if_inconclusive": "Report uncertainty; no automatic extra seed batches until significance or another identical long block."
+  },
+  "estimate": {
+    "instrumentation_and_preflight_hours": [
+      1.5,
+      2.5
+    ],
+    "training_hours": [
+      4.5,
+      6.0
+    ],
+    "final_and_confirmation_hours": [
+      1.2,
+      1.5
+    ],
+    "overall_hours": [
+      7,
+      10
+    ],
+    "basis": "Round4 observed ~1250 effective decisions/s per arm and ~1 second per evaluation game; longer late-game fights can be slower."
+  },
+  "attribution_limit": "This is a bundled curriculum intervention (shares, pool capacity and sampler). Any improvement would not identify the individual cause; ablate afterward.",
+  "preflight_evidence": {
+    "checked_at": 1796104719.576722,
+    "audit": "artifacts/a10-round5-preflight/audit.json",
+    "source_hashes": {
+      "runtime/alphadefect-v0.114.0/python/sts2rl/actor.py": "73d172d440ce3c5a88fb83168b17372f2af6eccc1650155d24b92ba85ad2dcd9",
+      "runtime/alphadefect-v0.114.0/python/sts2rl/curriculum.py": "19a136725c063dfebbaaa697a0b6f8b2542e4fd61a1e89e81435d5006c2c9010",
+      "runtime/alphadefect-v0.114.0/python/sts2rl/train.py": "3fbe60a0e3d3e7eaae8cafddef70a053b68c1b0a5ff8c082867f038dd4c7fbc3",
+      "runtime/alphadefect-v0.114.0/python/sts2rl/curriculum_audit.py": "5af94c7847f4b29e7c4984ae294fb9dcb0912b479d1f5cb9299ebdee1d53f9aa"
+    },
+    "instrumentation_check": "artifacts/round5-instrumentation-check/audit.json",
+    "baseline_audit": "artifacts/eval-a10-round5-baseline/audit.json",
+    "dashboard_check": "artifacts/round5-monitor-validation.json",
+    "mean_sps": {
+      "continue": 1231.293265991013,
+      "chain_curriculum": 1207.9547253824674
+    }
+  }
+}

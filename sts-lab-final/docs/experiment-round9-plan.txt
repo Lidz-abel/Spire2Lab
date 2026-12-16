@@ -1,0 +1,73 @@
+Round 9 plan for Ironclad A10
+=============================
+
+Objective and budget
+--------------------
+Continue the R8 v3811 policy and optimizer for 80,000,000 accepted PPO
+decisions along one training lineage. v3811 starts at 195,170,871 cumulative
+decisions and scored 345/2,048 in the R8 confirmation. The endpoint is the
+first completed PPO update at or above 275,170,871. Log the actual count.
+The course objective remains at least 30% wins on independent A10 runs.
+
+Single-host execution
+---------------------
+Use a detached tmux session named sts-a10-round9-3gpu. Assign one RTX 4090
+to PPO optimization and the other two to policy inference during sampling.
+Start with three actors on each sampling GPU and 16 native game environments
+per actor, giving 96 environments. Every rank uses its own seed stream and
+feeds the existing multiprocessing queue. One learner publishes each new
+policy version to all actors. Retain the R8 batch size of 65,536 accepted
+decisions, minibatch size of 4,096, two PPO epochs and R8 curriculum.
+
+The accepted execution uses scripts/single_gpu.py with the three assigned
+UUIDs in configs/ironclad-round9-shared-plan.json. Local ranks 0/2/4
+use cuda:1 and 1/3/5 use cuda:2. The actor placement patch for an R8
+runtime is patches/round9/local-actor-devices.patch. During the first
+production updates, check that both sampling GPUs supply accepted data
+and record their throughput, lag and any stale steps. Count these updates
+toward the budget. No separate warm-up training run is needed.
+
+Milestones and evaluation
+-------------------------
+The accepted comparison cadence is every 20,000,000 accepted decisions.
+
+Milestone    Added decisions    Target cumulative decisions
+1                 20,000,000                    215,170,871
+2                 40,000,000                    235,170,871
+3                 60,000,000                    255,170,871
+4                 80,000,000                    275,170,871
+
+Freeze each checkpoint at the first completed update crossing its absolute
+target. Use one new shared development seed list for the frozen R8 baseline
+and all four checkpoints. The development sample is 512 games per
+policy, as in R8. Evaluate the
+baseline once and reuse its per-seed outcomes. At stage boundaries, release
+training resources, divide the evaluation seed list across all three GPUs,
+and pool wins by unique seed. Continue from the latest training checkpoint
+and optimizer even if an intermediate estimate falls. Retain every frozen
+checkpoint for selection.
+
+Prefer the most full-run wins on the development set. Break ties in favor
+of the earlier checkpoint, starting with R8. If a new checkpoint wins
+selection, evaluate it and R8 on another 2,048 paired seeds per policy.
+Report full-run wins, Wilson 95% intervals, and the paired difference.
+Keep the course final holdout separate. Report Act 1 losses and Act 3
+Boss conversion as secondary diagnostics. The dashboard and tmux logs should
+also report PPO losses, KL, entropy and accepted decisions per second.
+
+Timing
+------
+R8 spent roughly 31 to 32 seconds collecting and 6.5 seconds learning per
+update. R8 throughput implies roughly 13 hours for 80 million training
+decisions. At a measured 2,000 or 3,000 accepted decisions/s, training
+alone would take 11.1 or 7.4 hours respectively. Estimate completion from
+the first 20 production updates and the first sharded baseline evaluation.
+
+Live observation
+----------------
+Experiment state     artifacts/a10-round9-3gpu/status.json
+Block logs           runs/a10-round9-3gpu-block{1,2,3,4}/log.jsonl
+Driver console       artifacts/a10-round9-3gpu/driver.console.log
+Training session     tmux attach -t sts-a10-round9-3gpu
+Local dashboard      http://127.0.0.1:8765/
+Each stage writes the actual frozen checkpoint, seed counts and paired results.

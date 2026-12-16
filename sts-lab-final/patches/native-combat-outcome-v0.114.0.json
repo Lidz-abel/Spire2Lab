@@ -1,0 +1,9 @@
+{
+  "id": "native-combat-outcome-v0.114.0",
+  "upstream_commit": "f77831b6ea77b8ece32daf1912154ae081da875c",
+  "file": "engine/Sts2Headless/Engine/RunSession.cs",
+  "before_sha256": "222c8971d4d81a70332dde8efaeda6f5c282b764cd7faf934a0e3bf9a7d07944",
+  "after_sha256": "21a006896391a1b792c409a28eefe3cf5a058d41944e6e3355d4fbeeaa38d801",
+  "patch_sha256": "7e259428e159e198e3740d4a0408869b387c9ed6e1e6eb8135e3987a19a73840",
+  "purpose": "Preserve native CombatEnded-without-CombatWon loss through later HP changes, including combat-only chains."
+}

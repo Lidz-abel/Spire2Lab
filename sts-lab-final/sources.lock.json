@@ -1,0 +1,32 @@
+{
+  "review_date": "2026-11-27",
+  "purpose": "Study upstream environment operation before implementing full-run Ironclad RL",
+  "sources": [
+    {
+      "name": "sts2-sim",
+      "url": "https://github.com/iRyougi/sts2-sim",
+      "commit": "65c2c20c52fef5df2b8049a70a190f5702e75f5b",
+      "path": "references/sts2-sim",
+      "game_baseline": "v0.114.0 public-beta",
+      "license": "MIT; see upstream LICENSE",
+      "modifications": "none"
+    },
+    {
+      "name": "AlphaDefect-Public",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public",
+      "commit": "f77831b6ea77b8ece32daf1912154ae081da875c",
+      "path": "references/AlphaDefect-Public",
+      "game_baselines": {
+        "root": "v0.113.1",
+        "game-v0.111.0": "v0.111.0",
+        "game-v0.114.0": "v0.114.0"
+      },
+      "license": "Project work MIT; see upstream NOTICE.md for game-derived content and exclusions",
+      "modifications": "none"
+    }
+  ],
+  "probe_provenance": {
+    "SimProbe": "Adapted initialization and callback pattern from sts2-sim README.md; invokes upstream ObservationEncoder and ActionDecoder. Retain upstream MIT LICENSE with redistribution.",
+    "run_probe.py": "New local study runner; no old-project training code imported"
+  }
+}

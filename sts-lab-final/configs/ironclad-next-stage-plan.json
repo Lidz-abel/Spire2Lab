@@ -1,0 +1,61 @@
+{
+  "status": "superseded_by_user_strategy_update",
+  "basis": "artifacts/a10-v32-diagnosis.json",
+  "baseline_version": 32,
+  "baseline_steps": 1049186,
+  "baseline_checkpoint": "artifacts/eval-start-final/checkpoint.pt",
+  "run_dir": "runs/ironclad-start",
+  "resume": true,
+  "training_config": "configs/ironclad-start.json",
+  "allowed_initial_change": "total_steps only",
+  "measured_reference_sps": 2511.48,
+  "milestones": [
+    {
+      "total_steps": 3145728,
+      "approx_version": 96,
+      "additional_training_minutes": 14
+    },
+    {
+      "total_steps": 5242880,
+      "approx_version": 160,
+      "additional_training_minutes": 14
+    },
+    {
+      "total_steps": 10485760,
+      "approx_version": 320,
+      "additional_training_minutes": 35
+    }
+  ],
+  "validation_sets": [
+    {
+      "seed_prefix": "STSLAB_VALID_",
+      "runs": 64
+    },
+    {
+      "seed_prefix": "STSLAB_A10_FRESH_20261129_01_",
+      "runs": 64
+    }
+  ],
+  "evaluation": {
+    "ascension": 10,
+    "weights": "raw",
+    "policy": "greedy",
+    "obs_format": 29,
+    "loop_cut": true,
+    "stall_turns": 20
+  },
+  "primary_metrics": [
+    "act1_boss_wins_per_encounter",
+    "act2_reach_per_run",
+    "mean_floor",
+    "act2_boss_wins_per_encounter",
+    "act3_reach_per_run",
+    "full_run_win_rate"
+  ],
+  "review_each_milestone": true,
+  "stalled_validation": "After two checkpoints without improvement, enlarge validation to 256 seeds and diagnose before changing one variable.",
+  "first_win_followup": "256 previously unused seeds; do not infer reliable win rate from a single win.",
+  "scope": "Plan only; no training launched and no A10 win-rate guarantee. This is not a full trainer config.",
+  "superseded_by": "artifacts/a10-round1/plan.json",
+  "reason": "用户要求胜率优先，允许成组调整策略，改为对照组与进取方案并行实验"
+}

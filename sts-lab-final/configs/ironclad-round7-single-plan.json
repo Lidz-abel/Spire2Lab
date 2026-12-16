@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-06",
+  "authorization": "User requested experiments on the remaining local 4090; remote .15 work is deferred",
+  "gpu_uuid": "GPU-00000000-0000-4000-8000-000000000001",
+  "parent_checkpoint": "artifacts/eval-a10-round6-continue-final/checkpoint.pt",
+  "parent_sha256": "90b62f55909f47582bd7b5f0c13bb0d1fc58eed36e07d8a0a36ba686dd2daaf0",
+  "blocks": 2,
+  "added_steps_per_block": 20000000,
+  "train_hours_per_block": 8,
+  "validation_runs": 512,
+  "confirmation_runs": 2048,
+  "smoke": "Omitted by explicit user request; direct formal training on the existing validated local runtime",
+  "method": "Existing PPO and reward configuration, full optimizer restored; two actors with 16 environments each; no DDP or gameplay rules",
+  "stop_rule": "Stop on integrity/resource failure. Skip block2 only if block1 has lower matched validation win rate with exact paired two-sided p < .01",
+  "selection": "Highest wins on common 512 validation seeds among baseline, block1 and block2. Ties favor baseline, then block1. Confirm only the frozen selected new candidate against the parent on 2048 new matched seeds",
+  "course_holdout": "Untouched; all round7 sets are development or independent round7 confirmation",
+  "policy_scope": "Raw greedy model; ensemble/search pilots are deferred to preserve single-GPU PPO time"
+}

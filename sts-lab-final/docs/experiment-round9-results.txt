@@ -1,0 +1,155 @@
+Round 9 evaluation of the single-player Ironclad A10 policy
+===========================================================
+Game v0.114.0, December 8, 2026 (Asia/Shanghai).
+
+Primary result
+--------------
+The selected raw policy v5032 won 543/2,048 (26.51%) on the independent
+confirmation set. Its Wilson 95% interval is 24.65% to 28.47%.
+The R8 parent v3811 won 349/2,048 (17.04%) on those same seeds
+(Wilson 95% 15.47% to 18.73%). The paired difference is
++9.47 percentage points, with a 95% paired seed
+bootstrap interval of +7.18 to +11.72 points.
+The exact two-sided paired test gives p = 3.69e-16.
+
+R9 alone won 383 seeds, R8 alone won 189,
+and both won 160. Both policies lost on
+1316 seeds.
+The earlier R8 result of 345/2,048 used another seed set.
+The course goal is 30% on fresh full runs. At this sample size that requires
+615 wins, a gap of 72 wins from this checkpoint. The course final
+holdout is separate from this round's confirmation seeds.
+
+Checkpoint selection
+--------------------
+All five policies played the same 512 development seeds with greedy actions.
+Only the selected checkpoint and its parent advanced to fresh confirmation.
+
+Checkpoint       Development wins     Mean floor     Entered final Boss     Won given entry
+R8 v3811         90/512 (17.58%)        40.01        230/512              39.13%
++20M v4117       116/512 (22.66%)       41.21        266/512              43.61%
++40M v4422       98/512 (19.14%)        42.97        267/512              36.70%
++60M v4727       132/512 (25.78%)       41.73        256/512              51.56%
++80M v5032       142/512 (27.73%)       40.84        278/512              51.08%
+
+The +40M checkpoint reached the final Boss in 267 games and won 98.
+At +20M it reached the same fight in 266 games and won 116. Thus the
+mid-round drop occurred despite near-identical final-fight entry counts.
+The last block added 10 net development wins over +60M, an exploratory
+paired p = 0.453. The comparison between those
+two checkpoints has development data only. No independent marginal estimate
+for the last 20 million decisions is available.
+
+Progression on the independent seeds
+------------------------------------
+The first five rows count all 2,048 runs. The final two rows condition
+on reaching a particular fight. Different policies can bring different
+decks, health and potions to the same stage.
+
+Outcome                            R8 parent                R9 selected              Difference (pp)
+Reached Act 2                      1,729/2,048 (84.42%)     1,784/2,048 (87.11%)     +2.69
+Reached Act 3                      1,399/2,048 (68.31%)     1,473/2,048 (71.92%)     +3.61
+Reached Act 3 first Boss           1,312/2,048 (64.06%)     1,392/2,048 (67.97%)     +3.91
+Reached Act 3 second Boss          908/2,048 (44.34%)       1,092/2,048 (53.32%)     +8.98
+Full-run win                       349/2,048 (17.04%)       543/2,048 (26.51%)       +9.47
+Passed first Boss after entry      908/1,312 (69.21%)       1,092/1,392 (78.45%)     +9.24
+Passed second Boss after entry     349/908 (38.44%)         543/1,092 (49.73%)       +11.29
+
+Of the 1,505 R9 losses, 656 occurred before the Act 3 Boss pair,
+300 at its first fight and 549 at its second.
+The pair accounts for 56.41% of R9 losses.
+
+Among the 1,092 R9 final-fight entrants, 7/130 (5.38%) won
+with less than 25% maximum HP at entry, and 252/307 (82.08%) won with at least
+75%. Win rates rose from 122/396 (30.81%) with zero potions to 183/253 (72.33%)
+with two or more. These comparisons describe different groups of surviving
+runs. An intervention would be needed to estimate the return to adding HP or a potion.
+
+Development diagnostic using identical Boss-entry snapshots
+-----------------------------------------------------------
+The development pool contained 233 seeds on which both models reached the
+first Act 3 Boss. The two runs from each seed faced the same ordered Boss
+pair. For each original seed, we took both pre-fight player snapshots and
+gave each to both frozen policies. Each model received the same deck, HP,
+relics and potions as its counterpart within an entry scenario. We supplied
+matching combat seeds to the native two-Boss exercise. Each model received
+run-mode policy inputs and used greedy decisions on CPU. The first pass
+used one combat seed per original game. After inspecting it we repeated the
+test with a second combat seed as a sensitivity check. The pooled comparison
+includes 233 original seeds, 466 attempts per cell and 1,864 Boss chains.
+No game reported a stuck trajectory.
+
+Entry source     Combat policy    Chain wins        First reseed    Second reseed
+R8               R8               170/466 (36.48%)    90/233           80/233
+R8               R9               166/466 (35.62%)    87/233           79/233
+R9               R8               203/466 (43.56%)   107/233           96/233
+R9               R9               218/466 (46.78%)   103/233          115/233
+
+Using R9-prepared entry states, averaged across the two play policies,
+changed chain wins by +9.12 points (95% seed-cluster bootstrap
++3.43 to +14.81 points).
+
+Using the R9 combat policy, averaged across the two preparation sources,
+changed chain wins by +1.18 points (95% seed-cluster bootstrap
+-1.61 to +3.97 points).
+
+Mean resources in the 233 matched development entries
+baseline   HP 96.70% of maximum, 25.20 cards, 9.31 upgrades, 17.18 relics, 1.73 potions
+block4     HP 94.75% of maximum, 26.36 cards, 10.18 upgrades, 18.06 relics, 1.99 potions
+
+These same 233 seeds produced 69 R8 wins and 108 R9 wins in the original
+uninterrupted development games. The transplanted games deliberately use
+new combat RNG and a practice-mode engine. This prevents a direct numerical
+decomposition of the original full-run effect using the crossover table.
+
+The preparation contrast bundles all snapshot attributes. The positive
+entry-state effect supports testing how whole-run decisions prepare the
+agent for the final fights. The combat-policy interval includes small gains
+and losses on fixed states. The sample is conditioned on both policies
+reaching the Boss pair. Individual sources of value within a deck, upgrades
+and potions would require separate controlled tests.
+
+At the current 1,092 final-Boss entries, 615/1,092 (56.32%) wins after
+entry would reach the 30% full-run target in a sample of this size. The
+current 543/1,092 gives 49.73%. This is a planning calculation with the
+entry count held fixed. Improving survival before the final fight could
+also close part of the 72-win gap. Measure both quantities in future
+development runs and select checkpoints by full-run wins.
+
+Paired replay illustrations
+---------------------------
+Within each outcome direction below, both policies reached the same final
+opponent on the same confirmation seed. We chose the smallest SHA-256 seed
+digest within each eligible group, without ranking by HP or deck size.
+
+R9_only, seed STSLAB_A10-ROUND9-3GPU_CONFIRM_1428, selected from 170 eligible pairs.
+  R8 entered QUEEN_BOSS with 80/123 HP, 2 potions and 30 cards. Won = False.
+  R9 entered QUEEN_BOSS with 118/128 HP, 1 potion and 29 cards. Won = True.
+
+R8_only, seed STSLAB_A10-ROUND9-3GPU_CONFIRM_0585, selected from 77 eligible pairs.
+  R8 entered AEONGLASS_BOSS with 81/87 HP, 1 potion and 34 cards. Won = True.
+  R9 entered AEONGLASS_BOSS with 25/93 HP, 0 potions and 30 cards. Won = False.
+
+Training and reproducibility
+----------------------------
+One RTX 4090 updated PPO weights, and two additional RTX 4090s supported
+six actors with 96 game environments. Actual training used 80,055,296
+accepted decisions over 1,221 PPO updates, 6.62 hours of
+training and 3,357 accepted decisions per training second.
+Across the four blocks, NaN-skipped updates, stale steps, dropped samples
+and stuck episodes all summed to zero. Each policy evaluation used three
+shards with disjoint seeds. All development/confirmation stage records were
+checked against the requested unique seed list, model version, A10, character
+and official win count. Ordinary per-policy intervals are Wilson 95%.
+The 20,000-resample paired bootstrap keeps both outcomes of a seed together.
+The 20,000-resample crossover bootstrap retains the four experimental cells
+and both combat reseeds within each original seed. These intervals describe
+game-seed uncertainty for this training lineage.
+
+Selected weights       runs/a10-round9-3gpu-block4/snapshot-final.pt
+Training and pairing   artifacts/a10-round9-3gpu/status.json
+Raw eval rows          artifacts/eval-a10-round9-3gpu-*/runs_s*.jsonl
+Analysis and examples  artifacts/round9-review/analysis.json
+Diagnostic records     artifacts/round9-review/crossover/
+Evaluation figure      artifacts/round9-review/results.png
+Reproduction           scripts/round9_boss_crossover.py and scripts/review_round9.py

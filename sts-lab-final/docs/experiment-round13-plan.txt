@@ -1,0 +1,60 @@
+Ironclad A10 | Single-GPU run to 800 million cumulative decisions
+14 December 2026 | Experiment a10-round13-800m
+
+Run and target
+--------------
+Start from the full v7475 checkpoint at 435,405,415 decisions. Add
+364,594,585 decisions to this training line. The trainer finishes the PPO
+update that crosses 800,000,000. The course baseline is the frozen v7475
+raw policy, with 675/2,048 wins (32.96%, Wilson 95% CI 30.96–35.03%) on
+R12 confirmation. An independent 35% win rate is the next performance goal.
+
+Run one learner and three rollout actors on the single RTX 4090. Each actor
+runs 16 native environments, including eight full-run environments. Restore
+the policy, optimizer states and EMA. Set Adam LR to 0.000075, Muon LR to
+0.00015 and rollout batch size to 131,072 decisions, with minibatch 4,096,
+gradient accumulation 1 and two PPO epochs. Keep the R12 combat curriculum.
+
+Evaluation and selection
+------------------------
+Start training immediately. At the first 20M boundary, score frozen v7475
+raw and EMA on the same 512 fresh R13 development seeds, then score the new
+checkpoint. Use the better baseline weight type for routine evaluations.
+The 19 cumulative targets in configs/ironclad-round13-800m-plan.json include
+600M, 750M and 800M. Test both weight types at these three milestones.
+All whole runs use Ironclad A10, v0.114.0 and greedy action selection.
+
+At 750M, inspect the latest three routine checkpoints. If none beats the
+starting policy of the same weight type and their mean first final boss
+arrival count trails that starting policy, increase full-run environments
+to 10 of 16 for the last 50M. Continue the current recipe otherwise. Record
+this decision in status.json. No gameplay action depends on an encounter
+name, HP threshold or hardcoded strategy.
+
+Select the highest development win count, keeping the earliest candidate
+on ties. Compare the selection with v7475 raw on 2,048 fresh paired R13
+confirmation seeds. Report wins, Wilson intervals and the paired change.
+If v7475 raw itself wins selection, evaluate that baseline once on the
+new seeds. Confirmation does not influence training or checkpoint selection.
+
+Schedule and access
+-------------------
+R12 took about 4.12 hours per 20M including routine evaluation. At the
+same throughput, R13 needs about 75 hours to cover the added decisions and
+routine evaluation. Allow another 3–4 hours for extra checkpoint evaluations
+and the final comparison. A first estimate including throughput variation is
+78–90 hours from launch, with results expected on 17 December Beijing time.
+Use observed R13 throughput to revise the estimate after the first block.
+
+Use your own training host and SSH credentials.
+tmux session: sts-r13-800m. The status window refreshes every five seconds.
+On the training server:
+    ~/.local/bin/tmux attach -t sts-r13-800m
+    cd ~/sts-lab-final
+    .tools/rl/bin/python scripts/show_training.py a10-round13-800m
+
+Plan and experiment evidence:
+    configs/ironclad-round13-800m-plan.json
+    artifacts/a10-round13-800m/status.json (live on the training server)
+    artifacts/a10-round13-800m/block1-config.json
+    docs/experiment-round12-failure-analysis.txt
