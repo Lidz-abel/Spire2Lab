@@ -1,0 +1,193 @@
+Offline Client Implementation and Acceptance Preparation
+========================================================
+Started: 2026-12-01 (Asia/Shanghai).
+User instruction: complete the six agreed work items sequentially; the owner
+will perform one consolidated Windows test and acceptance session afterwards.
+No Windows access is required during this implementation phase. Offline
+completion is not live acceptance. Keep the integration model frozen at raw
+round3 late_boss v1669 (c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588).
+Do not modify the training runtime, experiments, or pinned references.
+Checkpoint sections retain intermediate history. The final current audit is
+docs/offline-client-completion.txt; the latest handoff is package -003.
+
+Required work, in order
+-----------------------
+1. Audit/fix combat and rest capture, public observations, legal candidates,
+   native dispatch, and cross-combat/run state. IMPLEMENTED; offline evidence below.
+2. Harden advice/Step/Auto, stale and duplicate replies, timeouts, disconnect,
+   recovery and settlement; add automated controller regression. IMPLEMENTED;
+   offline controller tests passed; real input delivery remains live-only.
+3. Implement nested card selection, confirm/cancel and asynchronous action
+   continuation without replacing native game selectors. IMPLEMENTED for the
+   six grid selection screens, choose-a-card and hand selection; offline
+   semantic/API/encoder checks passed, live UI extraction remains untested.
+4. Implement rewards, map, events, shops, treasure and act transitions in
+   that order; distinguish learned choices from UI-only progression. IMPLEMENTED:
+   all named room adapters are implemented; expanded offline checks below.
+5. Deliver offline diagnostics, protocol/version validation, latency and
+   failure summaries, reproducible response/replay regression. IMPLEMENTED;
+   final package-level verification passed.
+6. Build a new frozen package, Windows setup/check scripts, operation guide
+   and consolidated acceptance checklist. IMPLEMENTED; new package -003
+   verified, package -002 preserved. See offline-client-completion.txt.
+
+Evidence rules
+--------------
+For every decision type record source/API inspection, compilation, tests of
+candidate/encoding semantics and dispatch contracts, plus remaining live-only
+checks. Same-object encoding parity does not validate live UI extraction.
+Final delivery must disclose unresolved gaps rather than relabeling fallback
+manual choices as completed adapters. Windows rendering, signals, animations,
+input interception and actual execution remain pending owner acceptance.
+
+Initial findings
+----------------
+- UiFlows.CombatsWon in the Mod is only set by EncodeForValidation; live
+  capture never subscribes to CombatWon. Upstream uses a process-lifetime
+  counter. Correct the subscription and test native events, not injected data.
+- BridgeController blocks capture while awaiting an action Task. Nested
+  choices need capture to continue while the parent action is pending.
+- Content identity already masks local step/unknown-key counters. Preserve
+  that guard when implementing asynchronous dispatch and test it separately.
+- Existing encoder validation copies Choices only; extend it to Selected,
+  Context, Shown, Locked and native selection/reward contexts before claiming
+  parity for new decision kinds.
+
+Implementation checkpoint (2026-12-01)
+-------------------------------------
+Modified only local client/probes/scripts/tests/docs; original -002 package
+and frozen model are preserved. No new release package yet.
+
+1. Live CombatWon subscription now tracks the same process-lifetime count
+   as upstream without awarding rewards or advancing game flow. Validation
+   no longer assigns the expected count. Four native wins were observed and
+   matched independently. Run identity changes reset local dispatch/step
+   authorization, including a new run with identical encoded content.
+2. DispatchTracker permits a pending parent action and nested choice while
+   blocking repeated content; errors are observed, old-run completions are
+   isolated, and unchanged content times out without canceling game tasks.
+   DecisionGate rejects duplicate responses. PolicyReply rejects wrong model,
+   mode, malformed IDs, out-of-range actions and invalid timing. Gamepad-axis
+   intervention was added (actual signal delivery pending Windows).
+3. SelectionContextTracker observes native CardSelectCmd tasks and potion-use
+   tasks without replacing arguments, results or selectors. Selection metadata
+   is checked against upstream native selections. Grid capture reads the full
+   model list rather than a virtualized visible-holder index. Selected cards,
+   min/max, source, prompt, enchantment and upgrade previews are encoded.
+   Cancel restrictions follow the frozen training protocol. UI confirmation
+   and forced all-card steps are disclosed separately from model choices.
+   UI identity is separate from the serialized state hash: opening a preview
+   can require a fresh control step even if the public feature bytes match.
+
+Evidence:
+- artifacts/client-offline-001/control-audit.json: 43 control/response checks.
+- artifacts/client-offline-001/python-tests.log: 40 Python tests passed.
+- artifacts/client-bridge-check-007/audit.json: 70 matching native frames
+  (62 combat, 1 rest, 7 card selections); independently built selection
+  candidates, actual selection-purpose tracker and combat-win counter checked;
+  29 selection semantics/API checks; 92 real frozen-model requests; 8 negative
+  input cases. Candidate action matched upstream greedy inference each time.
+- Private API/IL inspection is kept under artifacts/client-offline-001, not
+  in distributable source or the final client archive.
+
+The sandbox denies socket creation. check-003 failed before opening a server.
+check_client_bridge.py now has explicit --transport memory, exercising the
+same BaseHTTPRequestHandler/parser/routing/error responses through in-memory
+streams. These results measure handler/inference latency, not TCP/SSH transit
+and not live service readiness. Default --transport tcp remains available for
+the eventual integration session. No second service was launched.
+
+Item 4 checkpoint
+-----------------
+LiveRewards now captures reward screens, card rewards/alternatives, and bundle
+choices/previews using native model identities and buttons. RewardsFlow context
+includes the active set, chosen reward, skipped attempts and other visible
+offers. Shared builders preserve Shown/Locked/Selected metadata. Full potion
+slots expose the same discard options and visible unavailable potion rewards.
+Default gold/no-downside-relic collection is explicitly labeled "Protocol
+default"; logs separate policy/default/ui sources. Bundle skip restrictions
+follow upstream's candidate set. Bundle fixtures and additional reward edge
+cases still need explicit coverage beyond compilation/source inspection.
+
+LiveMap now uses native travelable map nodes, checks their set against public
+route encoding, and dispatches through OnMapPointSelectedLocally. A manually
+opened inspection map with travel disabled cannot become a gameplay action.
+
+artifacts/client-bridge-check-009/audit.json: 89 matching native frames,
+including 9 Rewards, 4 CardReward and 6 Map decisions, in addition to the
+previous combat/rest/selection coverage. All use the real frozen model through
+the memory HTTP transport; 92 actions match upstream greedy inference.
+This does not instantiate a real Godot UI or validate native button dispatch.
+The latest local build has only the existing upstream Events.cs nullable warning.
+All three pinned references have clean git diffs. Frozen engine/model/-002
+package hashes match; artifacts/client-offline-001/frozen-identities.json.
+
+Packaging dependency introduced by default collection: the NEW package must
+include catalog/no_downside_relics.txt and bridge-config.json must contain
+no_downside_relics_sha256. Entry now checks that hash. The packaging script has
+not yet been updated (item 6); do NOT replace an installed -002 DLL manually.
+Existing -002 archive remains internally consistent and unchanged.
+
+Expanded implementation checkpoint (2026-12-01)
+------------------------------------------------
+Events now include ordinary native option buttons, ancient dialogue and the
+Crystal Sphere tool/cell UI. Shop and repeated-rest adapters observe native
+Task<bool> results to suppress failed/canceled options within the room and
+restore alternatives after success. Shop dispatch uses v0.114.0's native
+NMerchantSlot.OnSelected/PurchaseLocalEntry path; the older OnTryPurchaseWrapper
+example is not used. A protected initialization getter is read through the
+hash-pinned reflection adapter; the intermediate build failure is resolved.
+
+Treasure waits until the chest reveals its collection before reading relic
+offers. Native buttons open the chest, select/skip and proceed. Native 200 ms
+selection and delayed skip guards are respected. Single no-downside relics
+are labeled protocol defaults. The generic NChooseARelicSelection overlay uses
+the existing Treasure/PickRelic representation: this is an explicit adapter
+generalization, not evidence that this separate screen appeared in training.
+Its native legal offers are retained, and no list-order default is substituted.
+
+Reward Proceed uses the game's own callback, which handles boss act changes,
+the second-boss exception and parent-event continuation. Combat-room Proceed
+is a separate UI-only step. Room-transition guards prevent old room/map
+dispatch while still permitting nested overlays awaited during room entry.
+Terminal states pause control; starting another run never resumes Auto.
+These transition conclusions are API/IL inspection and offline code checks,
+not evidence of actual Godot screen transitions.
+
+Added 35 flow fixture checks: complete bundles, card reward alternatives,
+relic offer/skip callbacks, Crystal Sphere candidates/public encoder parity,
+shop affordability/failure masks, full potion slots, reward identity/attempts,
+repeated rest and required native API contracts. Fixtures run in a separate
+native headless session so they cannot alter the subsequent policy-run seed.
+
+Evidence: artifacts/client-bridge-check-014/audit.json and trace-replay-audit.json.
+435 native decision frames matched the upstream encoder, and 435 frozen-model
+HTTP-handler actions matched independent upstream greedy inference. The run
+reached GameOver (not a claimed win). Saved observations were replayed through
+the same frozen model with 435 matching actions. The trajectory covered
+299 combat, 33 card selections, 36 rewards, 13 card rewards, 32 map, 5 event,
+10 shop and 7 rest decisions. Fixture checks cover several unvisited branches;
+the trajectory itself contains no Treasure, Bundle or Minigame policy frame.
+All HTTP evidence uses explicit memory transport; no TCP/SSH/Windows claim.
+
+Control audit now contains 58 passing checks, including room-scoped failed
+choice history and a 30-second continuous-capture watchdog. Native exceptions
+are logged as strings so JSON serialization cannot hide settlement failures.
+Logs now include session and frozen identities, decision source, UI/control
+identity, request/dispatch associations and separate inference, HTTP round-trip
+and native-task durations. Task completion is not animation completion.
+
+scripts/analyze_client_session.py checks saved traces, detects stale/duplicate
+dispatch and identity/action mismatches, summarizes failures and timing, and
+optionally replays a trusted frozen checkpoint without executing any game
+actions. Eight diagnostic regression cases are included in the 48 passing
+Python tests. The replay trace in check-014 is explicitly a headless fixture,
+not a fabricated Windows recording.
+
+Final handoff: all six offline items are audited in offline-client-completion.txt.
+Current evidence is check-015 (435 frames/actions/replays), 58 control checks,
+29 selection checks, 35 flow checks and 55 Python tests. New package -003 is
+verified against the tested binary/model; all 18 delivered files are hashed.
+Windows scripts, guide and checklist are included. No PowerShell runtime is
+installed here; actual Windows script execution, rendering, native signals
+and complete client control remain the owner's pending live acceptance.

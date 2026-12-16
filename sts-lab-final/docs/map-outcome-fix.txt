@@ -1,0 +1,140 @@
+Native Combat Outcome Fix: MAP Loop Root Cause and Regression
+=============================================================
+Date: 2026-12-01. Status: implemented and regression-verified in the native
+headless environment. No model training or original-client testing started.
+
+1. Root cause
+-------------
+The apparent map-voting failure is a missing terminal-loss record in the
+headless session adapter. It is not a policy choosing an invalid destination.
+
+Original case: Ironclad A10, seed R1_453513304343, Act 2, floor 25.
+At recorded action index 337, the player has 4/80 HP and plays Feed against
+Spiny Toad. Observing native HP changes and native combat methods gives:
+
+  HP 4 -> 0 during the attack's retaliation.
+  CombatManager.LoseCombat registers PendingLoss.
+  Feed's subsequent GainMaxHp raises maximum HP to 83 and current HP to 3.
+  CombatManager.ProcessPendingLoss consumes the already registered loss.
+  CombatEnded fires; CombatWon does NOT fire.
+
+The game commits the loss even though the later HP is positive. The queue
+still reports PlayPhase; this is not the normal combat-win/proceed path.
+The old RunSession.IsOver checked State.IsGameOver, which at this point is
+false, and did not remember the native combat result. It therefore returned
+the only MAP candidate, (4,8) Treasure. Repeated votes could not progress.
+The original training episode exhausted its 20,000-decision limit.
+
+GameShim.LastRunVictory is also null here: RunManager.OnEnded is not called
+on this headless path. Checking that existing variable alone cannot fix it.
+Likewise, checking player HP inside CombatEnded is too late: it is already 3.
+
+Evidence:
+  artifacts/a10-round3/map-probe-events/events.jsonl
+  artifacts/a10-round3/map-probe-state/trace.jsonl
+  artifacts/a10-round3/game-flow.il.txt (private local assembly inspection)
+The installed v0.114.0 assembly has two CombatEnded emission paths:
+ProcessPendingLoss emits it alone; successful EndCombatInternal emits
+CombatWon first and then CombatEnded. The original failure trace and normal
+victory traces confirm this event ordering in actual headless execution.
+
+2. Minimal adapter change
+--------------------------
+Only the runtime's engine/Sts2Headless/Engine/RunSession.cs changes:
+  - Subscribe to CombatBegan, CombatWon and CombatEnded before setup.
+  - Reset the current-combat win marker on CombatBegan.
+  - Record a session loss when CombatEnded arrives without CombatWon.
+  - Include that loss in IsOver; exclude it from IsVictory and chain advance.
+  - Remove all added subscriptions when the session is disposed.
+
+The adapter does not change Feed, Thorns, HP, rewards, game action queues,
+map legality, or native loss decisions. It preserves the result already
+committed by the game's own combat manager. It also prevents the same
+positive-HP-after-loss case from being mistaken for a combat-practice win
+or starting a second fight in a chain. The frequency of such historical
+combat-practice label errors has not been measured.
+
+Loss state belongs to each RunSession and is covered by heap snapshot
+capture/restore. Ordinary resurrection is not inferred from HP reaching zero;
+the adapter waits for the game's committed CombatEnded outcome.
+
+3. Regression evidence
+-----------------------
+Master audit: artifacts/map-outcome-fix-001/audit.json (passed).
+
+Paired protocol replay: protocol-regression/audit.json under that directory.
+  - All 338 pre-failure decision frames match the preserved old engine.
+  - After the original Feed action: old engine returns MAP; new engine
+    returns GAME_OVER, victory=false, stuck=false, HP=3, floor=25.
+  - Restore a snapshot taken immediately before that action: it returns to
+    the live 4-HP combat; replaying Feed again produces the correct defeat.
+  - Seven complete historical action trajectories, including the winning
+    late_boss/STSLAB_R3_VALID_0042 run, preserve their observations and results.
+  - Total: 2,523 equal paired observation frames across combat, map, events,
+    rewards, card choices, shops, rest sites, treasure and terminal states.
+Only the cumulative unknown-vocabulary-key counter is normalized. These
+are fixed-action regressions, not new policy evaluations or win-rate samples.
+
+Seven boundary fixtures: fixtures-final/fixtures.json.
+  - Lethal Thorns + Feed: defeat despite final positive HP.
+  - Nonlethal Thorns + Feed: ordinary combat victory.
+  - Lethal Thorns + Strike: ordinary defeat at zero HP.
+  - Fairy in a Bottle rescue + Feed: legitimate victory, potion consumed.
+  - Losing first fight: no second-fight start, stage remains zero.
+  - Winning first fight: second fight starts, stage becomes one.
+  - New full run after prior sessions: no leaked loss state.
+These synthetic combat fixtures let the toad execute its native first turn
+to acquire Thorns, then explicitly set enemy HP to one to isolate the finish.
+Fixture-only HP setup is not installed in the runtime or training environment.
+
+The standard engine selfcheck passed: 108 smoke runs across six characters,
+no reported errors or stuck outcomes. All 29 Python tests passed, including
+patch application, idempotence, and refusal to overwrite unknown source edits.
+Pinned references remain unchanged. The live-client frozen checkpoint is
+unchanged. No claim of comprehensive rule fidelity or real-client parity is
+made by these regressions.
+
+4. Versioning, installation and reproduction
+-------------------------------------------
+Reviewed distributable adapter:
+  patches/native-combat-outcome-v0.114.0.patch
+  patches/native-combat-outcome-v0.114.0.json
+  scripts/engine_fixes.py
+Both lab.py prepare and build apply the exact hash-checked adapter. Existing
+patched content is accepted without changes; unknown source is rejected.
+Source and patch hashes are recorded in the manifest; compiled identity is
+recorded in artifacts/engine-selfcheck.json and the regression audit.
+
+Previous DLL SHA256:
+  ee55be3e2f4794048f695600c4774c860ae23053c17c080c0e17040a6500dc2d
+Current DLL SHA256:
+  3773be85f2de694220e2e2d24a9f43f64ef7437b559df555c67d723d3389fd7a
+Preserved old runtime: artifacts/map-outcome-fix-001/before-engine/.
+Original source backup: artifacts/map-outcome-fix-001/RunSession.before.cs.
+
+From the project root, with Python/.NET paths in artifacts/local-runtime.json:
+  <python> scripts/lab.py build
+  <dotnet> build probes/MapTransitionProbe -c Release
+  STS2_GAME_DIR=<private-game-dir> <dotnet> \
+    probes/MapTransitionProbe/bin/Release/net9.0/MapTransitionProbe.dll \
+    <project-root> <new-fixture-output-directory> fixtures
+  <python> scripts/check_map_outcome_fix.py \
+    --before artifacts/map-outcome-fix-001/before-engine/Sts2Headless.dll \
+    --out <new-protocol-output-directory>
+  python3 -m unittest discover -s tests -p 'test_*.py'
+
+GameIlDump is an optional read-only diagnostic tool using locally installed
+Mono.Cecil; override its CecilPath build property if needed. Private game
+assemblies and their IL dumps must not be bundled into public source releases.
+
+5. Impact on the next training block
+------------------------------------
+The map-anomaly gate is now complete. Remaining preparation is optimizer
+resume/LR checks, memory and throughput short tests, and a fresh common-parent
+baseline using this corrected engine. Use the same engine build for both
+new training arms and their evaluations, recording its identity.
+
+Keep round3 results as historical results from the old engine; do not silently
+overwrite them or claim this fix increases win rate. Seven unchanged replay
+outcomes do not establish that every historical evaluation would be identical.
+The separate live-client integration package remains unchanged.

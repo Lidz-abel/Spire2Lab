@@ -1,0 +1,104 @@
+Client Bridge Prototype: Server-side Validation Results
+=======================================================
+Recorded: 2026-12-01. Owner: Dongze Li.
+
+Current offline delivery (supersedes the prototype scope below)
+--------------------------------------------------------------
+Six offline tasks are complete; see docs/offline-client-completion.txt for
+the requirement-by-requirement audit. Use client-package-003, Mod 0.2.0.
+ZIP SHA256: 3b1b08134ee90e9c832f614f303dd4b29d147f1813aae5743aac69f5f580fc5a
+The final check-015 has 435 native encoder matches, 435 real frozen-model
+handler matches and 435 saved-frame replays, plus 29 selection/35 flow checks.
+58 controller checks and 55 Python tests pass. Package integrity is verified.
+Current handler latency uses memory transport: mean 11.26 ms, P95 15.04 ms.
+It is not loopback/SSH latency. No persistent service readiness is asserted.
+Actual Windows scripts, UI, input, execution and original-game demo remain
+pending the owner's consolidated checklist in client-acceptance-checklist.txt.
+Frozen model, training runtime, references and old package -002 are preserved.
+
+Historical package -002 prototype record follows; its limited scope and
+service observations describe that earlier checkpoint, not the current one.
+
+Outcome
+-------
+The first client adapter builds against the supplied v0.114.0 assemblies.
+The loopback CPU inference service is running and has processed a real
+observation successfully. A private Windows Mod package is available.
+Original-client installation, UI behavior and execution remain unverified.
+This is progress toward the first integrated demo, not its completion.
+
+Implemented
+-----------
+- Source-linked, pinned AlphaDefect v29 observation encoder with a minimal
+  live context. No headless bootstrap or game-rule patches in the client.
+- Stable combat candidate collection and initial rest-site decisions.
+- Game overlay with advice, refresh, single step, automatic mode, and pause.
+- State/request identifiers, player interruption, duplicate rejection,
+  legality rechecks, dispatch settlement guard, and reconnect pause.
+- Version/vocabulary/alias/checkpoint checks across client and service.
+- Public-only inference, whole-run mode, raw checkpoint, direct greedy policy.
+- Packaging excludes game assemblies and credentials; sources are attributed.
+
+Validation evidence
+-------------------
+artifacts/client-bridge-check-002/audit.json:
+  62 combat frames + 1 rest-site frame matched the original encoder on the
+  SAME native game objects. Only the independently accumulated unknown-key
+  header counter was normalized. This does not test live candidate extraction.
+  92 actual headless decisions passed through HTTP. Returned actions matched
+  the upstream direct greedy inference path. Decision types included combat,
+  events, map, card selection, rewards, shop, and rest sites. Service coverage
+  is broader than the currently implemented client adapter.
+  8 invalid-input cases were rejected: state, vocabulary, alias, game hash,
+  unsupported tier, request ID, invalid Base64, and privileged features.
+  CPU (2 Torch threads), loopback request latency:
+    mean 12.22 ms; P95 16.66 ms; maximum 29.36 ms over these 92 requests.
+  These timings do not include Windows network transit or graphical animation,
+  and are not a full-game latency benchmark.
+
+artifacts/client-gate-audit.json:
+  17 control checks passed, covering passive advice, single-step execution,
+  duplicate execution/replies, stale/out-of-order replies, illegal indices,
+  interruption, explicit resume, state revalidation and reconnect behavior.
+  This is a pure control-logic test, not a Godot input-event integration test.
+
+Python test suite:
+  python3 -m unittest discover -s tests -p 'test_*.py'
+  27 tests passed, including 5 new wire-boundary tests. The truncation test
+  checks every shorter prefix of a valid fixture.
+
+Build:
+  Successful net9.0 build. One existing nullable-reference warning is emitted
+  from linked upstream Obs/Events.cs; original source is unchanged.
+
+Current deployment and package
+------------------------------
+Service: http://127.0.0.1:8770/health, tmux session sts-policy.
+Service metadata: artifacts/client-policy-service.json.
+Service console: artifacts/client-policy-service.log.
+Package: artifacts/client-package-002/sts-lab-client-prototype.zip.
+Package manifest: artifacts/client-package-002/manifest.json.
+The -001 package is superseded by -002; use -002 for the Windows session.
+Archive integrity and DLL hash agreement with the validation audit passed.
+
+Model: round3 late_boss final, v1669, raw.
+SHA256: c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588.
+This is an integration checkpoint, not a claim that it is a proven winner.
+No training was started or modified during this client implementation.
+
+Remaining before first integrated-demo acceptance
+------------------------------------------------
+1. Confirm Windows machine, game path/version, and SSH connectivity.
+2. Install the package and verify actual Mod startup and native window signals.
+3. Check live observation/candidate validity and one-action execution in combat.
+4. Verify user input, delayed response, disconnect, and reconnect behavior.
+5. Check an actual rest-site choice and document manual nested selections.
+6. Capture original-game video/screenshots and retain diagnostic logs.
+Follow docs/client-bridge.txt for one consolidated owner session.
+
+Later work required for the final whole-run product
+-------------------------------------------------
+Nested card selection, rewards, map, shops, events, treasure, transitions,
+repeat rest choices, and full-run control coverage; loop/stall semantics;
+search integration and measured tiers; expanded client parity and regression
+tests. Unsupported states currently pause and request manual completion.

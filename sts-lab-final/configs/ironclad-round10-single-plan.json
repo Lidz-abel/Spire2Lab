@@ -1,0 +1,17 @@
+{
+  "experiment": "R10 single-GPU continuation from R9 v5032",
+  "gpu_uuid": "GPU-00000000-0000-4000-8000-000000000001",
+  "parent_checkpoint": "runs/a10-round9-3gpu-block4/snapshot-final.pt",
+  "parent_sha256": "cd3974129ae6138033c45c5a08f771dbeaa88202a3485bb2da9006154d07816a",
+  "blocks": 4,
+  "added_steps_per_block": 20000000,
+  "absolute_milestones": true,
+  "stop_on_deterioration": false,
+  "train_hours_per_block": 10,
+  "validation_runs": 512,
+  "confirmation_runs": 2048,
+  "training_seed": 1007,
+  "training_overrides": {"actors": 3, "envs_per_actor": 16},
+  "full_curriculum_audit": false,
+  "selection": "Highest full-run win count on common development seeds across R9 and four R10 checkpoints. Ties favor earlier checkpoints. Confirm a newly selected model against R9 on fresh paired seeds."
+}

@@ -1,0 +1,232 @@
+STS Lab: Build Track Project Roadmap
+===================================
+Recorded: 2026-12-01 (Asia/Shanghai)
+Author: Dongze Li (李东泽; English name order to be confirmed before submission)
+Track: Build Track, individual project
+Status: Requirements agreed; integrated game-client MVP not yet implemented.
+
+1. Purpose and target users
+--------------------------
+Build an Ironclad agent and decision assistant for Slay the Spire 2, supported
+by a reproducible RL training and evaluation system. Target players already
+understand the basic rules and want useful, concise action recommendations.
+
+All three deliverables are required:
+- Autonomous play: programmatic decisions and execution in the original game.
+- Player assistant: recommendations for combat and out-of-combat decisions.
+- Experiment dashboard: configurations, learning curves, evaluation results,
+  resource use, and substantial comparative analysis.
+
+The assistant displays recommended options. Natural-language explanations,
+follow-up chat, LLM integration, and explanation-model training are out of
+the current scope. Public Workshop release is not a current requirement.
+
+2. Fixed scope and success criteria
+----------------------------------
+Game: v0.114.0, single-player Ironclad, standard full-run A10 evaluation.
+Training: our own policy initialized from scratch; upstream code is reused
+and attributed. Released expert weights are not our training achievements.
+Inference: our model may use public-information search. Pure-policy and
+search-enhanced results must be reported separately.
+
+Performance target: at least 30% observed full-run A10 win rate before
+2026-12-21. This is a target, not a demonstrated or guaranteed outcome.
+Final acceptance uses at least 1,000 fresh seeds after freezing the model,
+search settings, and evaluation protocol. Report a 95% Wilson confidence
+interval; its lower bound is NOT required to exceed 30%.
+
+The primary large-sample evaluation may run in the original-game headless
+host. Validate the client adapter separately; do not label headless results
+as graphical-client measurements. A recording of a selected successful run
+is demonstration material, not an estimate of win rate.
+
+Fix and disclose observation format, action restrictions, stall/loop rules,
+checkpoint hash, raw/EMA selection, seeds, hardware, and search budget.
+Final test seeds must not be reused for tuning. If settings change after
+examining final-test results, retain that result and use a new holdout.
+
+3. Product behavior
+-------------------
+The Mod reads a stable game decision state, enumerates legal actions, and
+requests a recommendation from the policy/search service. Each request and
+result is tied to a state identifier. Revalidate legality and state identity
+before execution; recommendations become stale when the player acts.
+
+Modes:
+- Advice: default; display a recommendation without taking control.
+- Single step: execute one explicitly requested decision.
+- Automatic: execute decisions until the run ends or control is interrupted.
+Player input pauses automatic execution; the player explicitly resumes it.
+
+Scope includes combat, nested card/target choices, rewards, map selection,
+shops, rest sites, events, and transitions. Track coverage explicitly;
+default choices must not be silently presented as learned decisions.
+
+Provisional thinking tiers, subject to benchmarking:
+- Fast: direct policy inference.
+- Balanced: limited search, approximately 1-2 seconds maximum per decision.
+- Deep: larger search budget, approximately 5 seconds maximum per decision.
+Budgets are limits, not mandatory delays. Higher tiers are not guaranteed
+to produce better choices. Display computation state and update advice
+when a valid result becomes available. Search need not cover every room.
+
+Failure behavior:
+- On search timeout, use a valid result already available for this state.
+- If search fails, use direct-policy advice only after state and legality
+  checks succeed.
+- On disconnect, unknown decision type, state mismatch, or illegal action,
+  pause, report the issue, and preserve diagnostic logs.
+- Prevent duplicate execution and late results from older requests.
+The pause mechanism complements debugging; it does not replace coverage.
+
+4. Deployment and technical boundaries
+-------------------------------------
+The current Ubuntu server runs policy training and headless inference.
+Its graphical game launch and recording workflow have not been validated.
+The preferred initial deployment is a Windows game client plus Mod linked
+to the server. Local Windows inference is also acceptable and can later
+provide an offline option; its dependencies and latency require testing.
+
+Share the policy/search service between advice and autonomous modes.
+Use an adapter to reproduce the trained observation and semantic action
+mapping. Do not expose critic-only privileged information to the policy,
+assistant, or public-information search.
+
+Investigate existing mod interfaces before implementing overlapping code.
+CombatSolver provides useful combat capture/execution examples, while
+STS2MCP and STS2-Agent are candidates for broader game interfaces. Their
+existence does not prove compatibility with our observation/action schema.
+AlphaDefect's original livestream bridge Mod is not publicly released.
+
+Original-client autonomous recording is required for the final demo.
+An automatically executed, precomputed action trajectory is an acceptable
+alternative to online inference only when labeled as replay and checked
+against actual states; stop on divergence rather than blindly continuing.
+
+5. Current evidence and gaps (2026-12-01)
+---------------------------------------
+Available: headless game integration, genuine PPO updates, resume checks,
+multi-process actors, independent evaluations and replays, experiment
+configuration records, and a tested read-only monitoring dashboard.
+Dec 1 implementation update: a combat/rest-site Mod prototype now compiles,
+and its linked encoder plus HTTP policy service passed server-side checks.
+The Windows installation and action execution remain pending. See
+client-bridge-results.txt and client-bridge.txt for evidence and boundaries.
+
+Round 2 completed and was audited; see experiment-round2-results.txt and
+experiment-round2-diagnosis.txt. It exposed late-game combat bottlenecks.
+Round 3's driver now reports completion: both arms reached approximately
+54.73M cumulative decisions. Recorded final validation is control 0/256 and
+late_boss 1/256; separate confirmation is control 0/512 and late_boss 1/512.
+The final completion audit and diagnosis are now complete; both arms added
+at least 20M decisions. These results do not establish a reliable advantage
+or achievement of the 30% target. A training MAP loop was traced to a lost
+native combat-defeat outcome, fixed, and regression-verified; see
+map-outcome-fix.txt. Optimizer/resource preflight remains before new training.
+See experiment-round3-results.txt
+and experiment-round4-plan.txt. Do not pool reused seed sets.
+
+Missing: verified live client adapter, integrated player assistant, tested
+search tiers, end-to-end client recording, consolidated course papers,
+and final holdout evaluation. Training success does not establish client
+fidelity or completion of the product MVP.
+
+6. Development sequence and calendar
+-----------------------------------
+Dates below are planning targets. The user has removed hard submission
+deadlines for the retrospective Proposal and Milestone; the previously
+agreed Dec 21 performance target is retained unless explicitly changed.
+
+Dec 1-3: audit current results; choose and test the client integration path;
+         establish a stable state -> model -> action -> new-state loop.
+Dec 4-7: first integrated demo; show combat and at least one out-of-combat
+         choice, advice/single-step behavior, and real experiment data.
+         Hold the first consolidated Windows integration session.
+Dec 8-11: cover full-run decision types, automatic control, search tiers,
+          interruption behavior, and actionable failure diagnostics.
+Dec 12-14: consolidated functional acceptance and owner trial; fix major
+          defects. Freeze new features on Dec 14.
+Dec 15-18: refine candidate policies, finish comparison studies, prepare
+          figures and draft presentation material. Aim to freeze the final
+          model and search configuration by Dec 18.
+Dec 19-20: fresh final evaluation, client checks, recorded demos, backup
+          recording, and a four-minute presentation rehearsal.
+Dec 21: package presentation slides, code snapshot, and demo/results.
+Dec 22-28: presentation at the assigned time; finalize the 4-6 page paper,
+          source package, instructions, results, video, and slides.
+
+Training, client work, testing, and documentation proceed in parallel where
+independent. Do not wait for 30% win rate before building the Mod.
+The Windows/Mod/server work is named "实机联调任务" (Live Client Integration
+Task). Its resume instructions, frozen package, checklist and evidence plan
+are in live-client-integration-task.txt. Model training is a separate task
+whose primary objective remains higher independent A10 full-run win rate.
+Windows has no NVIDIA GPU; use remote server CPU inference for the initial
+client session and verify actual game/recording performance on Windows.
+Check progress on Dec 7 and Dec 14. If model performance remains far from
+target, use failure evidence to redirect experiments and report the gap;
+do not relax the agreed metric or substitute a selected demonstration.
+
+7. First demo and paper sequence
+-------------------------------
+The first demo is a functional milestone; it need not already achieve 30%.
+Follow first-demo-acceptance.txt for its scope and evidence requirements.
+After that demo, write the English Milestone Report (2-3 pages) using actual
+results and failures. Then complete the retrospective English Proposal
+(1-2 pages), identifying its actual preparation date and current plan.
+Do not invent earlier promises or imply documents were submitted earlier.
+Material completed after Nov 30 must carry its actual date.
+
+Reports and paper submissions are in English. Conversations may remain
+Chinese. Full reports must contain analysis, evidence, limitations, and
+attribution, rather than only a development diary.
+
+8. Experiments, resources, and testing
+------------------------------------
+The training server is effectively dedicated to the project. The user
+permits aggressive, evidence-driven experiment packages. Preserve shared
+starting checkpoints, comparison arms, parameter histories, and evidence.
+Paid compute is not authorized. No DDP migration is currently selected;
+benchmark sampling and inference allocation before choosing infra changes.
+
+Minimum analysis coverage:
+- Initialization/earlier policy versus trained checkpoints.
+- Original versus revised curriculum at comparable budgets.
+- Same frozen policy with and without search; compare thinking tiers.
+- Full-run wins and confidence intervals, progression, and failure locations.
+- Learning stability, effective sampling throughput, and sample lag.
+- Client action validity, stale/duplicate rejection, interruption behavior,
+  disconnect handling, and latency including P95 and timeout frequency.
+
+Only the owner is available for user testing. Run automated and regression
+checks first, then consolidate owner tasks into three sessions: initial
+integration, feature-complete acceptance, and final rehearsal. Provide
+fixed scenarios and a short checklist; avoid repeated ad hoc interruptions.
+Report single-user testing honestly, not as broad usability evidence.
+
+9. Deliverables and outstanding implementation checks
+----------------------------------------------------
+Deliver: runnable core workflow, English Proposal and Milestone, English
+4-6 page final report, slides, source snapshot, dependency/run instructions,
+result artifacts, original-game demo recording, and backup demonstration.
+Use your student ID for course package names. Keep game binaries,
+large weights/caches, and secrets out of submission archives; document
+the necessary dependencies and lawful acquisition/setup steps.
+
+To verify during implementation, without reopening agreed product scope:
+- Windows hardware, game installation, and connectivity.
+- Mod build/dependencies and every required decision/action mapping.
+- Public observation parity and search snapshot fidelity.
+- Actual tier latency, strength, and interruption behavior.
+- Availability of final evaluation and recording resources.
+
+Key sources and local evidence
+------------------------------
+README.txt; sources.lock.json; docs/full-call-chain.txt;
+docs/stages-1-5-results.txt; docs/monitoring.txt;
+docs/experiment-round2-results.txt; docs/experiment-round2-diagnosis.txt;
+docs/experiment-round3-runbook.txt; artifacts/a10-round3/status.json.
+https://github.com/hmty-CHEN/AlphaDefect-Public
+https://github.com/Torch1230/CombatSolver
+https://github.com/Gennadiyev/STS2MCP
+https://github.com/CharTyr/STS2-Agent

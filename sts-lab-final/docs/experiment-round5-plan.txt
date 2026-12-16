@@ -1,0 +1,217 @@
+Round 5: proposed chain-curriculum experiment
+============================================
+Date: 2026-12-01, Asia/Shanghai.
+Status: COMPLETED 2026-12-01 20:01:54 Asia/Shanghai; see experiment-round5-results.txt.
+Instrumentation, both eight-update preflights and the live launch audit passed.
+Execution status and recovery: experiment-round5-runbook.txt; artifacts/a10-round5/.
+Machine-readable proposal: configs/ironclad-round5-plan.json.
+Evidence: experiment-round4-results.txt and round4-boss-diagnosis.txt.
+
+Decision and hypothesis
+-----------------------
+Keep the round4 candidate's optimizer regime and test whether more diverse,
+more frequent native boss-chain experience improves learned long-horizon
+combat/resource decisions. Compare against ordinary continuation from the
+same exact parent. Full-run A10 wins remain the primary outcome.
+
+Do not encode card/monster-specific actions, force defense, or add HP/potion
+bonuses. Rewards, observations, network, greedy evaluation and game rules
+remain unchanged. Search is a subsequent option, not part of this comparison.
+Sampling a category of training states is a curriculum choice; it does not
+choose actions for the agent. Every training action still comes from PPO's
+policy, subject to the existing environment's legal candidate set.
+
+The hypothesis is exploratory. Diagnostic HP restoration helped selected
+second-fight states, but does not show that the first fight could have been
+won with those resources intact. There may also be deck-strength, observation
+context and policy-learning limitations. The proposal tests a bundled course
+change, not a proven cure or an isolated causal claim about one parameter.
+
+Stage 1: close the observation gap (approximately 1-2 hours)
+-----------------------------------------------------------
+Implement identical observational instrumentation in both arms. Preserve the
+upstream references; version/hash local runtime patches and their provenance.
+
+For training snapshots and practice episodes, record:
+  - Source full-run training seed, actor/rank, policy version, floor and stage.
+  - Source episode ID plus canonical player-state and deck fingerprints.
+  - Category, pool insertion/eviction, sampled snapshot ID and practice reseed.
+  - First-fight entry resources, whether it was won, second-fight entry
+    HP/potions, final outcome, decision counts and policy age.
+  - Unique source episodes/decks/states, repeat frequencies and pool coverage.
+
+Keep state identity distinct from origin identity: different HP or two visits
+to a similar deck are not automatically diverse training experiences.
+Archive training-only snapshots once per state ID with explicit source tags;
+do not import the round4 confirmation/diagnostic exams. No new external bank
+is loaded into the first round5 block. Pools start empty in both arms.
+
+Existing room_log is useful but insufficient: it samples rooms, lacks stable
+source/sampling joins, and does not expose the full chain-stage boundary.
+Its best-effort flush also cannot certify a complete curriculum audit.
+Use a small dedicated durable metadata stream for chain events and flush
+cleanly on normal exit. Count incomplete/aborted records explicitly.
+
+Separate actor-produced episodes from samples actually accepted by the
+learner. Keep existing fresh-decision totals as the denominator, and record
+enough trajectory identity to reconcile chain exposure. Do not equate reset
+probabilities, sampled episode fractions and accepted decision fractions.
+
+Dashboard additions: accepted chain/second-fight shares, unique source and
+deck counts, sample concentration, pool coverage and stage resource/outcome
+curves. Retain config markers, losses, KL, entropy, throughput, memory and
+independent evaluation results. Resource preservation is diagnostic only;
+it is not a new reward or an alternative to whole-run victories.
+
+Stage 2: isolated checks and frozen baseline (15-30 minutes after coding)
+------------------------------------------------------------------------
+Test instrumentation without changing action selection, input encoding,
+rewards or policy RNG. Check known trajectory IDs/stages, duplicates, loss
+and victory paths, and shutdown persistence. Verify fixed-case replay and
+frozen-policy actions match with logging enabled and disabled.
+
+Run eight real resume updates per arm in isolated throwaway directories,
+with both learners active simultaneously. Check actual optimizer LRs,
+finite state, updated weights/counters, no stale/stuck events, sampled state
+provenance, stage records, and RAM/GPU/disk/SPS impact of the larger pool.
+Measure rather than assume the logging and larger pool are cheap. If throughput
+changes materially, update the budget before formal launch. Smoke weights
+must not replace the shared formal parent.
+
+Evaluate the shared parent on 512 fresh STSLAB_R5_VALID_ seeds using the same
+fixed engine. Preserve the final course holdout separately. Record source
+hashes, actual configs and passed preflight evidence before preparing runs.
+
+Complete a round-independent execution/audit/summary wrapper. long_run.py
+already supports named two-arm experiments and post-final confirmation, but
+run_round4.py and summarize_round4.py hardcode round4 paths and the 1,024-run
+goal count. Do not reuse them unchanged for round5, or edit the frozen round4
+scripts and invalidate their provenance. The proposed plan's status field
+is documentation; the current generic driver does not itself enforce it.
+
+Stage 3: two concurrent single-GPU learners
+-----------------------------------------
+Shared parent:
+  artifacts/eval-a10-round4-lower_noise-final/checkpoint.pt
+  v1975, 74,794,646 cumulative decisions, full optimizer state.
+  SHA256 73688a6b1949ad25ea5f1665fcd56eb4b9787211188e1d046fdaf9d9b850740a
+
+Shared optimizer: Adam 0.00015, Muon 0.00030, batch 65,536, minibatch 4,096,
+two epochs, gradient accumulation 1, future-head LR 0.00010.
+Shared training seed 505. Each adds >=20M accepted decisions, to cumulative
+>=94,794,646, saving at a complete update boundary. Version counts are not
+the stopping/comparison criterion. No further LR reduction this round.
+
+Each arm: one learner GPU, two actors x 16 environments, run_fraction=0.5.
+Thus 16 environments per arm run whole games and 16 run practice. Logical
+CUDA 0/1 train independently; CUDA 2 evaluates serially. No DDP.
+
+Practice configuration        continue          chain_curriculum
+boss_fraction                0.30              0.50
+boss_act_probs               .20/.40/.40        .12/.24/.64
+act1_fraction                0.08              0.08
+act2_fraction                0.37              0.27
+act2_elite_share              0.729             0.85
+act3_fraction                0.10              0.10
+mix_fraction                 0.15              0.05
+probe_share                  0.30              0.10
+second_boss_share            0.30              0.20
+boss_chain_share             1.00              1.00
+boss_pq_weight               true              false
+boss_loss_power              2.0               0.0
+snapshot_pool per category   256               1024
+
+Both arms enable room_log=0.02 and run_replay_frac=0.01 as supplementary
+records, alongside the same required chain instrumentation. All unspecified
+settings inherit the shared parent. Both arms retain rewards and modes.
+
+The practice category fractions sum to 1.0 in both arms. The experiment
+retains first/second-act Boss reset shares at .06/.12 and raises Act 3 from
+.12 to .32. Act 2 elite practice falls from .26973 to .2295 of resets;
+ordinary Act 2 practice falls from .10027 to .0405. Random construction
+practice falls from .15 to .05, a real diversity/retention tradeoff to monitor.
+
+The smaller conditional second_boss_share does NOT reduce its absolute
+allocation: .30*.40*.30=.036 becomes .50*.64*.20=.064.
+With eligible pools available, chain reset selection changes from
+.30*.40*.70*.70=.0588 to .50*.64*.80*.90=.2304 (about 3.9 times as frequent).
+Actual fresh-decision share is measured, not assumed. An 8%-15% chain share
+is a planning range to investigate, not a guaranteed consequence or stop rule.
+
+Disabling boss_pq_weight alone would leave loss-weighted sampling enabled.
+The experiment also sets boss_loss_power=0 so eligible snapshots are selected
+uniformly. This avoids using the inherited, uncalibrated potential mapping
+for this branch. A larger pool only raises capacity; the ID logs must show
+whether diversity actually increases. It does not restore earlier pools.
+
+This package changes exposure, probe frequency, pool capacity and sampling
+together. A favorable outcome supports the package only; later ablations
+would be needed to attribute improvement to its individual components.
+
+Stage 4: evaluations and decision points
+---------------------------------------
++2M per arm: inspect actual exposure, pool population, coverage and resource
+logs. This is an implementation/coverage review, not checkpoint selection.
+If exposure remains near the old value, diagnose sampling paths and empty
+pools before assuming the intended intervention happened. Do not silently
+retune an arm halfway through; record any changed configuration as a new phase.
+
++10M (cumulative 84,794,646): each arm receives 256 validation runs, paired
+with the first 256 parent baseline seeds. Examine earlier-act retention and
+Boss-stage failures alongside training health. Zero wins in 256 alone is
+not an early-stop rule. Continue the bounded comparison when healthy.
+
++20M: each frozen final arm receives 512 validation runs. Select by whole-run
+victory count, ties selecting continue. Then evaluate the selected candidate
+AND shared parent on the same 2,048 fresh STSLAB_R5_CONFIRM_ seeds each.
+If both final arms have zero wins, explicitly skip confirmation and diagnose.
+Do not select on loss, practice success, HP or mean floor.
+
+Report wins/counts, Wilson 95% intervals, paired discordant outcomes, budget,
+versions and wall time. Do not repeatedly add confirmation seeds until a
+favorable p-value appears. Confirmation is development data, not the final
+course holdout. Do not pool reused validation checkpoints as independent runs.
+
+Targets and follow-up
+---------------------
+Required engineering acceptance: both budgets actually met, healthy model
+updates, correct data provenance, complete interpretable logs, reproducible
+evaluations and explicit status for any failure or shortfall.
+
+Primary learning target: >=1% confirmation win rate (>=21/2,048 wins), with
+paired comparison against the freshly evaluated parent. A 3% result would
+be a stretch outcome. These are goals, not predictions. Reaching 1% alone
+does not establish a gain over the parent or robust method superiority.
+
+Auxiliary aspirations: second-Boss conditional success toward 10% from ~3%,
+and chain practice success toward 0.5% from ~0.085%, across multiple source
+states. Preserve earlier-act performance; evaluate uncertainty and changed
+entry-state distributions before attributing differences to combat skill.
+No auxiliary metric can substitute for actual full-run wins.
+
+If the package produces credible full-run improvement, preserve it and
+consider another bounded 20M-40M block, then a new training-seed replication.
+If only practice/HP improves, investigate transfer and deck quality before
+allocating another large block. If both remain flat, a small generic-search
+diagnostic with learned evaluation is the next branch to assess, separately
+from pure-policy performance. Do not deploy fixed gameplay heuristics.
+
+Timing and course alignment
+---------------------------
+Instrumentation plus preflight: approximately 1.5-2.5h.
+Training: approximately 4.5-6h in parallel, based on round4's ~1,250 effective
+decisions/s per arm. Longer practice fights and instrumentation can change it.
+Final plus confirmation evaluations: approximately 1.2-1.5h; baseline and
+midpoint can be completed earlier. Overall planning allowance: about 7-10h.
+The driver budgets 6h training plus 2h evaluation reserve; a training cap
+shortfall must be reported incomplete, not counted as a completed +20M block.
+
+If implementation starts promptly on Dec 1, aim for a result late Dec 1 or
+early Dec 2, then review before the next budget. No fixed finish time is
+promised before preflight/launch. The Dec 21 >=30% target on >=1,000 untouched
+seeds, reporting Wilson 95%, remains unchanged. Model/search freeze around
+Dec 18 and final evaluation/recordings Dec 19-20 remain planning targets.
+
+The Windows live integration task keeps its frozen CPU-served model/package.
+Formal training is separately authorized and launched by the gated wrapper.
+No live-client model replacement is included.

@@ -1,0 +1,12 @@
+--- a/python/sts2rl/train.py
++++ b/python/sts2rl/train.py
+@@ -1239,6 +1239,9 @@
+             vals_all = np.concatenate([t["values"] for t in trajs]).astype(np.float64)
+             health = {"ev": {"combat": explained_variance(vals_all[fresh & ~macro], ret[fresh & ~macro].astype(np.float64)),
+                              "macro": explained_variance(vals_all[fresh & macro & ~legacy], ret[fresh & macro & ~legacy].astype(np.float64))}}
++            if os.environ.get("STSLAB_CURRICULUM_AUDIT") == "1":
++                from .target_audit import summarize_targets
++                health["targets"] = summarize_targets(ret, use, data.modes(), macro, cfg.model.hl_min, cfg.model.hl_max)
+             if value_probe:
+                 health["value_probe"] = value_probe.observe(net, data, trajs, ret, fresh & ~legacy, macro, version,
+                     actions=actions, behavior_logp=beh_logp, advantages=adv_n, policy_weights=w_pi)

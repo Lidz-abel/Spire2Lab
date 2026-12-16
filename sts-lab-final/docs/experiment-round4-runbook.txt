@@ -1,0 +1,146 @@
+Round 4: execution and recovery
+==============================
+Date: 2026-12-01, Asia/Shanghai.
+Started: 03:44:02. Completed: 09:01:00. Final audit and review passed.
+Results: experiment-round4-results.txt. The launch procedure below is retained
+as historical execution/recovery documentation; do not relaunch this run.
+Objective: improve independent Ironclad A10 full-run win rate.
+Specification: experiment-round4-plan.txt; configs/ironclad-round4-plan.json.
+
+Experiment
+----------
+Both arms start from the identical frozen late_boss v1669 parent at
+54,731,930 decisions. The parent's SHA256 is
+c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588.
+Smoke-updated checkpoints are NOT used as formal parents.
+
+continue: Adam LR 0.00030, Muon LR 0.00060, rollout batch 32,768.
+lower_noise: Adam LR 0.00015, Muon LR 0.00030, rollout batch 65,536.
+Each adds at least 20M decisions, to cumulative >=74,731,930, at an update
+boundary. Two independent learners use logical CUDA 0 and 1, each with
+2 actors x 16 environments. Evaluation uses logical CUDA 2. No DDP.
+Late-game curriculum, rewards, architecture, minibatch and epochs are kept.
+The larger-batch branch has fewer updates for the same decision budget.
+
+The frozen native-combat-outcome engine is shared by all new evaluations and
+training arms. Its SHA256 is
+3773be85f2de694220e2e2d24a9f43f64ef7437b559df555c67d723d3389fd7a.
+Do not rebuild or edit the runtime while this experiment is active.
+
+Pre-launch evidence
+-------------------
+artifacts/map-outcome-fix-001/audit.json:
+  2,523 paired frames, 7 complete historical replays, 7 boundary fixtures,
+  108 selfcheck smoke runs; passed. Windows client remains separately untested.
+artifacts/a10-round4-preflight/audit.json:
+  Four real updates in each isolated branch. Both changed 184 parameter
+  tensors; optimizer counters advanced; checkpoint states finite; no skipped
+  NaN updates, stuck episodes or stale steps. Exact optimizer LRs match.
+  Effective speed excluding the first update: 1,258 and 1,273 decisions/s.
+  Whole-machine sampled maximum RAM 46.13/377.52 GiB; training GPU memory
+  13.53 and 13.85 GiB; CPU utilization sampled maximum 32.58%.
+  These are 10-second samples from a short run, not proven long-run peaks.
+  The initial audit rejected the rounded log LR. Existing finished checkpoints
+  were re-audited without retraining; initial-status.json preserves that failure.
+  Upstream logs round lr_now to four decimals: 0.00015 is displayed as 0.0001.
+  The config and saved optimizer state retain the exact value.
+artifacts/eval-a10-round4-baseline/audit.json:
+  Parent on 512 new STSLAB_R4_VALID_ seeds: 0/512 victories, Wilson 95%
+  [0%, 0.7447%], mean floor 34.89, 0 stuck runs. This replaces neither the
+  historical result nor its provenance; use this parent for new comparisons.
+artifacts/a10-round4-driver-tests.log:
+  35 tests passed, including final selection, tie-break, no premature selection,
+  terminal-state polling, engine mismatch, duplicate seeds and paired test.
+artifacts/a10-round4/preparation-audit.json:
+  Formal parent copies, intended config differences, budgets, engine identity,
+  confirmation protocol and frozen driver all checked before launch.
+
+Live entry points
+-----------------
+Project root: <checkout>/sts-lab-final
+Python: "$(command -v python3)"
+tmux session: sts-a10-round4
+Attach: tmux attach -t sts-a10-round4
+Detach: Ctrl-b then d. Detaching does not stop training.
+The session redirects output to files; the pane itself may be blank.
+
+Primary status: artifacts/a10-round4/status.json
+Wrapper status: artifacts/a10-round4/execution.json
+Driver output: artifacts/a10-round4/driver.console.log
+Training output: artifacts/a10-round4/<arm>-train.console.log
+Learner runs: runs/a10-round4-continue and runs/a10-round4-lower_noise
+Launch evidence: artifacts/a10-round4/launch-audit.json (PASSED).
+  Observed 7 continue updates and 3 lower_noise updates at launch audit;
+  both saved newer finite checkpoints with correct optimizer rates. Both
+  learners and 32 engines per arm were live; dashboard APIs reported live
+  data, with no NaN, stale-step or stuck counts. Final results remain pending.
+Dashboard: http://127.0.0.1:8765; select the corresponding round4 run.
+Dashboard API: /api/state?run=a10-round4-continue (or a10-round4-lower_noise).
+
+Read-only progress audit from the project root:
+  "$(command -v python3)" \
+    scripts/inspect_long_run.py --name a10-round4
+
+Execution chain and final evaluation
+-----------------------------------
+tmux -> scripts/run_round4.py -> scripts/long_run.py run --name a10-round4
+  -> two lab.py train --resume launchers -> existing upstream PPO learners
+  -> frozen checkpoint evaluations through lab.py eval
+  -> scripts/inspect_long_run.py --name a10-round4 --final
+  -> scripts/summarize_round4.py
+
+At +10M: each arm receives 256 validation runs, paired against the first 256
+parent baseline seeds. At +20M: each receives 512 validation runs.
+After BOTH final evaluations, the arm with more victories is selected;
+ties select continue. Candidate and frozen parent each receive 1,024 identical
+new STSLAB_R4_CONFIRM_ seeds. If both final arms win zero games, confirmation
+is explicitly skipped and diagnostics are required. No first-win promotion.
+
+The driver enforces exact shared engine and checkpoint identity. Final
+auditing checks actual decision budgets, optimizer rates/state, seed sets,
+clean exits and confirmation. The wrapper refuses silent edits to its frozen
+execution/audit scripts. A source mismatch becomes needs_review.
+Final artifacts, created only after completion:
+  artifacts/a10-round4/final-audit.json
+  artifacts/a10-round4/results.json
+  artifacts/a10-round4/results.txt
+Results include Wilson 95% intervals, paired candidate-only/parent-only wins,
+and the exact paired test. They are development results, not final acceptance.
+
+Expected targets and timing
+---------------------------
+Required engineering outcome: two correct +20M blocks, finite resumable
+checkpoints, independent evaluations and complete provenance, or an explicit
+failure/short-budget report. No silent treatment of a stuck run as an ordinary
+loss. Saved configuration, policy/value/auxiliary losses, entropy, KL,
+clipping, throughput, collection time, policy lag and resources remain visible.
+
+Learning target: at least 11/1,024 confirmation wins (>=1%), with paired
+comparison against the parent. 3%-5% is a stretch target, not a forecast.
+Do not claim improvement solely from a floor or practice-win increase.
+If both arms remain near zero, prioritize training-state diversity and
+matched-state combat/construction/search diagnosis before another large block.
+No automatic unbounded continuation. Any next 20M-40M block needs evidence review.
+
+Short-test throughput implies about 4.4h pure training. Allow roughly another
+45-50 minutes for final and confirmation evaluation, if needed and if full-run
+lengths remain similar. A practical estimate is around 09:00-09:30 on Dec 1;
+update it from sustained throughput rather than treating it as a deadline.
+Training safety cap: 09:44:02; evaluation budget ends: 10:44:02.
+If the safety cap arrives before +20M, status is incomplete/needs_review.
+The course objective remains >=30% on >=1,000 untouched final seeds by Dec 21,
+reporting a 95% interval. This launch does not establish that it is achievable.
+
+Recovery and separation
+-----------------------
+Do not rerun prepare or start another driver over existing directories.
+Inspect tmux, /proc process commands, status timestamps and actual log growth.
+If the wrapper reports needs_review, read the failing stage log; keep all
+checkpoints and evidence. Diagnose before resuming or selecting a candidate.
+For an explicitly requested graceful stop, create
+artifacts/a10-round4/STOP_REQUEST. Learners save at an update boundary; partial
+budgets must not be reported as completed. Do not create the file just to
+detach, end a chat turn or observe a zero-win midpoint.
+
+The separate live integration task retains its frozen CPU-served model and
+Windows package. New training outputs do not replace that model automatically.

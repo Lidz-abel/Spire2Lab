@@ -1,0 +1,58 @@
+First Integrated Demo: Acceptance Checklist
+==========================================
+Prepared: 2026-12-01. Planned window: Dec 4-7; not a submission deadline.
+Owner: Dongze Li.
+Purpose: produce a real, inspectable prototype before writing the Milestone.
+
+Required first-demo flow
+------------------------
+1. Launch the matching v0.114.0 original game with the selected adapter Mod.
+2. Read a stable Ironclad combat state and the actual legal choices.
+3. Call our trained policy and display its recommended card/action and target.
+4. Execute one user-requested step programmatically; wait for settlement and
+   obtain a fresh state. Show that the displayed recommendation updates.
+5. Demonstrate a bounded automatic combat segment. Player intervention must
+   pause control, and resumption must be explicit.
+6. Demonstrate one actual out-of-combat decision, such as a card reward or
+   rest-site choice, through the same service. Identify remaining uncovered
+   decision types; this first demo does not prove complete run coverage.
+7. Open the existing dashboard and inspect an actual experiment's settings,
+   learning curves, and independent evaluation results.
+
+This prototype may use direct policy inference while search integration is
+under development. Label the active mode. Do not show nonfunctional search
+tiers or describe planned behavior as implemented functionality.
+
+Automated checks before the owner session
+----------------------------------------
+- Recommendation IDs map to actual legal game actions and targets.
+- State changes invalidate old recommendations and pending responses.
+- Repeated requests do not execute an action twice.
+- Illegal/unknown actions and disconnects pause execution with useful logs.
+- Player interaction pauses automatic control.
+- Reconnect does not silently execute an old command.
+- Inference uses the recorded checkpoint and public observation schema.
+
+Evidence to retain
+------------------
+- Short original-client recording and representative screenshots.
+- Game/Mod/runtime versions, checkpoint hash, and configuration.
+- Timestamped state/action trace and test results.
+- Measured request/execution timings with clearly defined boundaries.
+- Dashboard screenshot linked to the underlying experiment data.
+- Owner observations, discovered issues, and fixes or remaining limitations.
+
+Fallback and reporting boundaries
+--------------------------------
+A headless run, browser replay, or dashboard-only demonstration can validate
+individual components while client integration is incomplete. Label it as
+such; it does not pass the original-client acceptance items above.
+If only a partial demo works, report completed and failed items explicitly
+and continue integration rather than declaring the entire MVP finished.
+
+Milestone writing gate
+----------------------
+Write the report around the demonstrated flow, actual test results, current
+performance, known gaps, and the dated December plan. Keep measured outcomes
+separate from the final 30% target. Do not postpone documentation until the
+agent reaches that target; the first demo is about integration and evidence.

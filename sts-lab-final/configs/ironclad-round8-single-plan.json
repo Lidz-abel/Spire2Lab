@@ -1,0 +1,21 @@
+{
+  "experiment": "R8 single-GPU continuation from R7 block2",
+  "gpu_uuid": "GPU-00000000-0000-4000-8000-000000000001",
+  "parent_checkpoint": "runs/a10-round7-4090-block2/snapshot-final.pt",
+  "parent_sha256": "f139d83419b6eaee4406c6c286dea4ca71383919f8eca74aa8e2186f96523664",
+  "blocks": 2,
+  "added_steps_per_block": 20000000,
+  "train_hours_per_block": 8,
+  "validation_runs": 512,
+  "confirmation_runs": 2048,
+  "training_seed": 807,
+  "training_overrides": {
+    "actors": 3,
+    "envs_per_actor": 16,
+    "boss_act_probs": [0.24, 0.32, 0.44]
+  },
+  "full_curriculum_audit": false,
+  "primary_outcome": "Full-run Ironclad A10 win rate on fresh paired seeds",
+  "selection": "Screen at +20M and +40M against frozen R7 on 512 shared development seeds. Omit block 2 on clear paired deterioration at +20M (lower win rate and exact two-sided p < .01). Prefer R7 on ties. Evaluate a selected new candidate and R7 once on 2048 independent matched seeds.",
+  "throughput_measurement": "Use accepted decisions per elapsed second over updates 5 through 24 from the first production block, plus lag and stale steps. The previous 32-environment baseline was 1171 to 1185 decisions/s including startup. Same-host historical comparisons include curriculum, telemetry and load differences."
+}

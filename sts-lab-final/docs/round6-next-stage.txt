@@ -1,0 +1,170 @@
+Next stage: measured three-GPU preflight and Round6 training
+==========================================================
+Planning date: 2026-12-02, Asia/Shanghai.
+Status: PLAN ONLY. No preflight learner, baseline or formal training launched.
+Authoritative diagnosis: docs/round6-diagnosis.txt.
+Concrete arm configuration: configs/ironclad-round6-plan.json (still draft).
+
+Objective and decisions already made
+-------------------------------------
+Current confirmed raw-policy A10 result: 38/2048 = 1.8555%, Wilson95
+[1.3548%, 2.5364%]. The next experiment targets 5% (103/2048), with 10%
+as a stretch, not a forecast. Course acceptance remains >=30% on >=1000
+untouched full-run seeds, with Wilson95, before Dec 21. Diagnostic transplant
+rates and practice wins never substitute for that full-run measurement.
+
+Use three independent single-GPU PPO learners, not DDP. Continue from the
+same frozen R5 chain_curriculum v2281 parent (94,857,533 decisions). Do not
+switch policy input modes or add gameplay rules. The matched diagnosis did
+not establish superior chain transfer; retain both ordinary continuation
+and a distinct whole-run learning hypothesis. No additional broad diagnostic
+campaign is needed before this bounded experiment unless a new fault appears.
+
+Phase A: finalize observability and freeze the experiment (allow 1-2h)
+--------------------------------------------------------------------
+Add a small versioned learner diagnostic for the targets actually selected
+for PPO, after production GAE/macro processing and batch fight-end centering.
+Record count, nonfinite count, min/max, selected quantiles, and fractions
+outside the categorical head's [-2.5,8] support, separated by run/practice
+and macro/combat. The current logs and optional sampled value probe do not
+provide this exact accepted-population range check. Do not claim it exists.
+Also report scalar/categorical value errors and hl_beta alongside these
+statistics. A categorical out-of-range target is not itself proof that the
+scalar value estimate was clipped. The restored scalar objective stays intact.
+
+Keep this patch observational: preserve RNG, arrays, gradients and optimizer
+settings; verify a matched fixed-batch calculation with the diagnostic on/off.
+Archive affected pre-change source bytes and record new hashes. Expose the
+new statistics in a reviewable JSON/report; check existing dashboard views
+for the three named runs and comparable cumulative-step curves. Do not turn
+on expensive gradient probes or full-trajectory dumps merely to obtain min/max.
+
+Freeze final configurations, source/engine hashes, parent identity and unused
+development seed prefixes. Set status=ready only when eligible for PREFLIGHT.
+In the current CLI ready means configuration frozen/eligible for smoke;
+it does not certify completed smoke or authorize bypassing the formal gate.
+The formal prepare command separately requires matching smoke and baseline
+audits. Keep that same plan/fingerprint through smoke, baseline and formal
+preparation. Any configuration/source change requires new matching evidence.
+
+Phase B: genuine three-card smoke (reserve up to 30 minutes)
+------------------------------------------------------------
+Run 3 learners concurrently, 2 actors x 16 environments per learner, exactly
+8 real updates per arm. Approximately 524,288 accepted decisions per arm,
+subject to actual batch accounting; count real updates, not just processes.
+All smoke checkpoints are discarded as possible formal parents.
+
+Pass conditions:
+  - All three saved checkpoints have advanced counters and changed weights;
+    correct optimizer LRs, finite model/optimizer tensors, complete logs.
+  - Proven concurrent execution and resource samples; 96 native environment
+    configuration, clean ownership and cleanup, no OOM or native stuck error.
+  - Accepted-step accounting, closed archives and v2 stage semantics pass;
+    inspect actual full-run second-stage coverage and practice stages.
+  - No stale-data drops/NaN skips; valid C-arm target statistics and no
+    instrumentation-induced mutation. Confirm actual run/practice mixtures.
+  - Measure accepted SPS per arm, collection wait, learning time, RAM/GPU
+    memory and policy age. Use measured rates to revise the time estimate.
+
+If coverage is absent, record insufficient evidence and run a bounded named
+coverage check or fix the cause; do not silently repeat until success. If
+three-card sampling contention is severe, measure the bottleneck and revise
+the configuration before another smoke. Do not increase environments or adopt
+DDP without a benchmark. The current driver fixes 32 environments per learner.
+
+Phase C: frozen-parent baseline (planning allowance 10-30 minutes)
+-----------------------------------------------------------------
+After the smoke engines exit, run 512 full A10 games on fresh development
+validation seeds with the frozen parent and common runtime. Those same seeds
+will compare the three final candidates. Check exact identities, seed count,
+duplicates, completion and stuck outcomes. A noisy baseline rate different
+from 1.86% is not automatically a software regression. Investigate concrete
+state/engine failures rather than requiring a particular baseline win count.
+
+Phase D: three-arm formal training (estimated 5-7h; cap 8h)
+-----------------------------------------------------------
+All arms retain Adam LR .00015, Muon LR .00030, batch 65,536 and 2 epochs.
+All resume the original frozen R5 parent, including optimizer state, never
+the smoke weights. Training seed 606 is shared for this exploratory comparison;
+the curriculum differences still cause divergent trajectories.
+
+Logical CUDA 0 / continue:
+  Inherit the selected parent's full configuration; ordinary continuation.
+
+Logical CUDA 1 / chain_heavy:
+  12 run + 20 practice environments, versus the parent's 16 + 16.
+  Boss fraction .50 -> .65, Act3 share within Boss .64 -> .70,
+  snapshot capacity 1024 -> 2048; exact remaining shares in the JSON plan.
+  Test more difficult combat experience while measuring source diversity
+  and earlier-act retention. No assumed superiority from the R5 diagnosis.
+
+Logical CUDA 2 / long_horizon:
+  20 run + 12 practice environments; both GAE lambdas .95 -> .98;
+  map-boundary segment threshold 64 -> 128; terminal win bonus total 4 -> 6.
+  Existing combat advantage cuts remain enabled; macro_cross_segment stays
+  disabled. This does not turn on whole-episode macro GAE. No added death,
+  HP/potion or card-specific reward. Inspect variance and value-target range.
+
+Budget: +20M accepted decisions per model, +60M across the experiment.
+Each candidate lineage ends around 114.86M, not 154.86M. Save a +10M checkpoint
+and final +20M checkpoint. Monitor configuration/hash, budget, losses, KL,
+entropy, gradient health, accepted samples and resources; evaluate strategy
+quality with full-run results. Do not stop a healthy arm on one noisy loss
+spike or a practice-rate ranking. Nonfinite updates, bad accounting, process
+failure, illegal/stuck environment outcomes and provenance changes require
+review; do not hide them behind automatic restarts.
+
+The 8h cap is a reserve, not a requirement to run 8h after reaching +20M.
+Budget shortfalls are incomplete runs. Estimate remaining time as remaining
+accepted decisions divided by recent measured accepted SPS, per arm.
+
+Phase E: evaluation, confirmation and next allocation (reserve 3h)
+------------------------------------------------------------------
+Deferred +10M checkpoints: 256 runs each.
+Final +20M checkpoints: 512 runs each, common validation seeds.
+Select most final victories; ties: continue, chain_heavy, long_horizon.
+All-zero finals skip confirmation and trigger review. Otherwise confirm the
+selected frozen candidate and parent on the same 2048 NEW development seeds
+each. Report point rates, Wilson95, paired wins/losses and earlier-act/Boss
+reach. Selection is exploratory; confirmation is against the parent and
+does not establish which method is universally superior across training seeds.
+
+The current scheduler only evaluates on a released GPU and prioritizes
+final/confirmation over delayed midpoints. It cannot guarantee live selection
+at +10M while all GPUs are occupied. Do not advertise an early-elimination
+strategy unless scheduling is explicitly redesigned and validated.
+
+Decision after confirmation:
+  - Credible full-run gain: prioritize that route for a proposed +40M to
+    +80M follow-up and a new training seed. Below 5% can still be useful
+    progress; 5% is a learning target, not the only continuation criterion.
+  - Mixed/uncertain results: retain the previous confirmed checkpoint and
+    report uncertainty; do not repeatedly extend the same confirmation set.
+  - Two bounded blocks remain near 1-3% without credible gain: change the
+    learning approach. Pilot generic public-information search between GPU
+    training blocks, then consider training-only search-label distillation
+    and PPO. Validate the approximately 5s decision budget and raw-policy
+    versus search-assisted rates separately. No evaluation-state distillation.
+
+Deliverables, schedule and scope
+---------------------------------
+Produce one launch record with frozen provenance and ETA; one smoke audit
+with measured SPS/memory/target ranges; baseline results; three training
+curves and frozen checkpoints; one paired final/confirmation comparison.
+Present metrics on cumulative decisions as well as wall time so different
+throughput does not masquerade as sample efficiency.
+
+Tentative sequence from execution start: 1-2h preparation, up to .5h smoke,
+10-30min baseline, roughly 5-7h training, then 1.5-3h evaluations/review.
+Allow roughly 8-13h if no blocking fault; this is not a measured three-GPU
+duration or a promise to reach 5%. Re-estimate after smoke. No promise of a
+specific number of rounds to 30%. Preserve Dec18 freeze, Dec19-20 untouched
+course evaluation/demo preparation, and Dec21 delivery target.
+The Windows client integration task retains its frozen CPU-served model and
+is not modified by this training-stage plan.
+
+Execution names proposed, not created:
+  smoke: a10-round6-smoke
+  formal/baseline prefix: a10-round6
+Use scripts/three_gpu.py and docs/three-gpu-experiments.txt for CLI syntax;
+this document and the concrete R6 JSON override old generic example budgets.

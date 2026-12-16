@@ -1,0 +1,149 @@
+Round 3: Audited Results and Diagnosis
+=====================================
+Date: 2026-12-01. Owner: Dongze Li.
+Later Dec 1 update: the MAP anomaly below is now fixed and regression-verified.
+See map-outcome-fix.txt. These training/evaluation results retain their original
+engine provenance; they have not been recomputed or overwritten.
+
+Conclusion
+----------
+Both arms completed the authorized 20M additional decisions and passed the
+completion audit. The late-game curriculum received the intended additional
+budget, but reliable improvement in independent full-run win rate has not
+been demonstrated. Rare victories are present; the 30% target remains far
+away. The common parent already won 1/256 on the same validation seeds, so
+the final late_boss 1/256 is not evidence of a newly acquired capability.
+
+One training MAP-transition anomaly was found and deterministically reproduced.
+Completion-audit success does not mean the environment has no bugs. This case
+must be addressed before the next long training block; it does not by itself
+explain the very low win rate.
+
+1. Completion and independent full-run evaluation
+------------------------------------------------
+Shared parent: v1059, 34,726,992 decisions, identical model/optimizer state.
+Control: 20,004,413 added decisions; final 54,731,405; 610 updates.
+Late_boss: 20,004,938 added decisions; final 54,731,930; 610 updates.
+Both final versions are v1669. Both changed 184 parameter tensors; optimizer
+counters advanced, finite-state checks passed, no nonfinite updates or stale
+sample drops were recorded. No training processes remained at final audit.
+
+Dataset / checkpoint        Wins/runs     Win rate    Wilson 95% interval
+R3 validation, parent        1/256          0.391%      0.069%-2.179%
+R3 validation, control       0/256          0.000%      0.000%-1.478%
+R3 validation, late_boss     1/256          0.391%      0.069%-2.179%
+R3 confirmation, control     0/512          0.000%      0.000%-0.745%
+R3 confirmation, late_boss   1/512          0.195%      0.034%-1.098%
+
+Each comparison uses paired seeds. Confirmation used a separate seed set;
+these data are now inspected diagnostics, not the final untouched holdout.
+Do not pool repeated checkpoint evaluations as independent runs. One
+discordant victory in each pair is insufficient to establish superiority.
+
+Mean validation floor: parent 35.71, control 35.54, late_boss 35.43.
+Mean confirmation floor: control 35.15, late_boss 35.18.
+The common first-128 validation seeds also show no clear sustained gain:
+parent 36.37; control +5M/+10M/+20M: 34.75/35.32/35.24;
+late_boss +5M/+10M/+20M: 34.60/35.01/35.48.
+Floors remain secondary diagnostics, not substitutes for wins.
+
+2. Where the final policies fail
+-------------------------------
+Confirmation set, 512 full runs per policy:
+Encounter                    Control wins/encounters   Late_boss wins/encounters
+Act 1 Boss                    452/497 (90.9%)            451/502 (89.8%)
+Act 2 Boss                    203/373 (54.4%)            188/393 (47.8%)
+Act 3 first Boss               12/118 (10.2%)             17/123 (13.8%)
+Act 3 second Boss               0/12                       1/17
+
+Deaths at Act 2 Boss: 170 control, 205 late_boss.
+Deaths at either Act 3 Boss: 118 control, 122 late_boss.
+This encounter breakdown follows evaluator terminal-floor attribution.
+It is not an independent original-client replay audit, and the conditional
+encounter populations differ as policies take different routes/builds.
+
+Late_boss enters the first Act 3 Boss with mean 87.0% HP; 71 of its 87 entries
+with at least 80% HP still lose. Lack of entry HP alone is not an adequate
+explanation. Survivors reach the second Boss with mean 29.8% HP and 0.29
+potions; first-fight efficiency and resources are diagnostic priorities.
+
+3. Did the curriculum change actually take effect?
+--------------------------------------------------
+Final 100 updates; denominator is ALL effective training decisions:
+                                   Control          Late_boss
+Act 3 two-Boss chain allocation      0.588%           3.607%
+Act 3 chain wins/episodes            0/655            0/3,870
+Act 2 elite practice win rate       74.5%            78.4%
+Act 2 ordinary practice win rate    95.8%            96.3%
+
+Across all 610 new updates, chain practice wins were 0/4,283 versus 10/24,538.
+Training full-run slots recorded 3/34,362 versus 7/36,288 wins. These are
+stochastic training statistics, not independent evaluation win rates.
+
+The approximately sixfold chain allocation increase is real. Nevertheless,
+successful chain trajectories remain exceptionally sparse. Late_boss's
+ordinary Act 2 Boss practice improves from 21.9% in the first 100 updates to
+26.3% in the last 100; Act 2 elites improve from 75.0% to 78.4%. Second-Boss
+practice improves from 0.42% to 2.80%, while chain practice remains near zero.
+Changing practice-state distributions and pool warmup limit causal inference.
+Unique snapshot coverage cannot be reconstructed from existing aggregate logs.
+
+4. Optimization and construction diagnostics
+--------------------------------------------
+Last-100 mean KL: 0.0128 control, 0.0103 late_boss; entropy: 0.606/0.613.
+Combat value explained variance: 0.891/0.895; macro: 0.831/0.722.
+There is no evidence of a general numerical collapse. A lower macro EV alone
+does not prove a critic bug or justify changing the reward function.
+
+In the 256-run final-validation replays, control chose Smith 501 times and
+Heal 1,168 times; late_boss chose Smith 356 times and Heal 1,377 times.
+Heal at >=80% HP when Smith was legal: 334 versus 576 occurrences.
+These are counterfactual review candidates, not universally wrong decisions;
+relics, subsequent fights and other benefits must be checked. Do not hard-code
+an unconditional upgrade rule or penalize healing based on this count alone.
+
+5. Reproduced environment anomaly
+---------------------------------
+Source: runs/a10-round3-control/stuck.jsonl, one recorded training episode.
+Seed: R1_453513304343; Act 2, floor 25; original cap: 20,000 decisions.
+Fresh-engine replay of the recorded reset and actions reaches a MAP decision
+at action index 338. Its only candidate is moving to (4,8) Treasure.
+Repeatedly selecting that sole candidate leaves the floor and candidates
+unchanged; the diagnostic stops after 31 matching map frames at index 368.
+The original stored trajectory continues with action 0 to its cap.
+
+This reproduces lack of map progress without running the network, ruling out
+incorrect selection among alternatives as the immediate explanation. Exact
+cause in combat completion, action queue, map voting or game state remains
+unresolved. Do not bypass normal game rules to force movement. The original
+cap bounded the incident; no independent evaluation episode was marked stuck.
+Before formal training: isolate cause, add an appropriate regression, and
+distinguish an environment failure from an ordinary policy defeat in logs.
+
+6. Upstream interpretation and next work
+---------------------------------------
+Pinned upstream Ironclad decision record, item 2, reports that after the same
+curriculum transition the early win rate was still very low and improvement
+required many further updates. Its item 3 reduced Act 2 elite allocation
+only around 90% elite practice success; ours is 78.4%. Blindly advancing to
+that later configuration is not supported by our current learning stage.
+The record's planned learning-rate/batch-size ladder can inform an exploratory
+comparison; it is not evidence that our current bottleneck is gradient noise.
+Upstream root experiments used v0.113.1; we use v0.114.0. Version numbers and
+absolute results are not directly interchangeable.
+
+Next: resolve the map anomaly; prepare a same-parent continuation versus
+lower-learning-rate/larger-batch comparison; keep the current late curriculum
+and protect elite coverage. See experiment-round4-plan.txt. Neither training
+arm has been launched. The frozen live-client package/service are unchanged.
+
+Evidence and reproduction
+-------------------------
+scripts/inspect_long_run.py --name a10-round3 --final
+scripts/analyze_round3.py
+probes/replay_round3_stuck.py (refuses to overwrite its existing output)
+Use the Python executable in artifacts/local-runtime.json.
+Artifacts: a10-round3/final-audit.json, diagnosis.json, diagnosis-audit.json,
+and stuck-replay/audit.json under artifacts/.
+The analysis checked all 2,560 evaluation rows and 512 final-validation
+replays. Those 2,560 rows include reused seeds, not 2,560 independent tests.

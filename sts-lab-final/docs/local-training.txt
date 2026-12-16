@@ -1,0 +1,138 @@
+本机最小训练入口
+================
+
+直接复用 AlphaDefect v0.114.0 的无头宿主、观测、actor、课程、模型、PPO 和评测。
+references/ 保持固定提交原样；runtime/ 为独立构建副本。
+唯一源码适配：python/sts2env/env.py 的 DOTNET 改为读取 STSLAB_DOTNET。
+没有使用旧项目训练代码；只借用现有 Python/PyTorch 和 .NET 安装。
+依赖路径记录于 artifacts/local-runtime.json，可重新 prepare 换成独立安装。
+
+配置依据
+--------
+以公开铁甲配置为底，按“铁甲战士决策记录”第 1 条恢复：
+Adam 3e-4、Muon 6e-4、batch 32768、minibatch 4096、累积 1、epochs 2；
+练习比例：一幕 .08、二幕 .47、三幕 .10、随机构筑 .15、Boss .20；
+Boss 幕比例 .35/.55/.10，二幕精英占比 .574，一幕 Boss 奖励 .5。
+run_fraction=.5 是环境数量占比，不保证采样步数各占一半。
+上游 actor 的整局和课程均为 A10，没有额外添加训练进阶参数。
+
+保留目标版本的观测格式 29；历史开训使用格式 28，因此不是历史实验精确复现。
+关闭后来加入的 recycle；保留内容先验、未来读数头、战斗收尾自举与居中处理。
+其他选项继承公开配置；完整覆盖列表见 configs/provenance.json。
+教师、搜索采样、搜索 KL、蒸馏关闭。新训练目录必须为空，避免自动载入 latest.pt。
+保留上游奖励、局外/战斗 GAE、分段提交、快照课程，不另加自伤惩罚。
+
+本机规模（已完成短程标定的起点）
+--------------------------
+smoke：2 actors × 8 envs，batch 8192，minibatch 1024，总步数上限 32768。
+start：4 actors × 16 envs，batch 32768，minibatch 4096，首轮上限 1048576。
+cuda:0 学习、cuda:1 采样、cuda:2 独立评测；learner_compile=false 降低首次启动复杂度。
+总步数是排障/初训预算，不是收敛保证；上游按批检查阈值，实际步数可能略超预算。
+2026-11-29 短程标定：16/32/64 环境稳态有效吞吐约 849/1417/2471 步每秒，
+每组 4 次 PPO 更新，排除首批启动时间；统一从相同 v6 模型和优化器开始。
+三组无 NaN 跳过、卡死、过旧步；64 环境最大平均策略滞后 0.30，学习中位耗时 2.63 秒。
+引擎规则 stall_turns 判负另计：16/32/64 环境分别 0/1/1 次；没有被上游 stuck 字段覆盖。
+64 环境的整机内存采样最大约 35 GiB，NVML 显存采样最大约 10.39/2.38 GiB（物理卡 1/2）。
+资源每 10 秒采样，包含其他进程，不等于训练进程精确峰值；CUDA 与 NVML 编号不应直接等同。
+选用 4 actors × 16 envs。短程结果不保证后期长对局吞吐，详见 artifacts/calibration.json。
+
+准备与依赖检查（项目根目录）
+--------------------------
+python3 scripts/lab.py prepare \
+  --python "$(command -v python3)" \
+  --dotnet "$(command -v dotnet)"
+python3 scripts/lab.py check
+
+check 真实导入训练模块、解析配置、在 GPU 初始化模型、生成课程题目、检查 GAE。
+不调用游戏，不产生 PPO 更新。缺少游戏时退出码 2，不能把依赖通过当成环境通过。
+
+游戏文件
+--------
+需要自己的 v0.114.0 游戏文件，准备目录中应有：
+sts2.dll、GodotSharp.dll、0Harmony.dll 和完整运行依赖；
+release_info.json（实际版本匹配，不能手改版本标签）；
+res/localization/eng/*.json、res/localization/zhs/*.json、res/localization/completion.json。
+安装目录 data_sts2_windows_x86_64 内容应整体准备，本地化从对应 SlayTheSpire2.pck 提取。
+提取入口 references/AlphaDefect-Public/tools/extract_pck.py，参数见上游 README。
+预检只核对文件与元数据；build 后的 selfcheck 检查实际宿主兼容性。
+不下载第三方游戏 DLL，不将游戏文件写入 references/。
+
+文件就绪后依次执行（替换路径）
+----------------------------
+export STS2_GAME_DIR=/absolute/path/to/prepared-v0.114.0
+python3 scripts/lab.py check
+python3 scripts/lab.py build
+python3 scripts/lab.py train --profile smoke
+python3 scripts/lab.py eval --ckpt runs/ironclad-smoke/latest.pt --out artifacts/eval-smoke --runs 8
+
+build 编译宿主并执行 selfcheck 1（每角色 1 局），成功后才允许 train。
+smoke 验收：产生真实更新、有限损失/梯度、整局与战斗练习均有数据、无引擎异常，
+保存 latest.pt 后能加载评测。日志中的 stuck 要检查，不能作为正常失败隐藏。
+随机策略初期很弱属正常；不能凭依赖检查或数次更新声称模型已学会爬塔。
+
+正式首轮使用独立目录：
+python3 scripts/lab.py train --profile start
+python3 scripts/lab.py eval --ckpt runs/ironclad-start/latest.pt --out artifacts/eval-start-001 --runs 64
+
+训练前台运行；中断时最终保存由上游 trainer 处理。续训需显式 --resume 和原 profile/run-dir。
+达到 total_steps 后不会继续更新；延长预算可传 --total-steps <累计上限>，配合 --resume。
+--note 记录原因；--config 接受完整配置 JSON；配置和差异自动追加到 config-history.jsonl。
+评测使用空输出目录，raw 权重、A10、贪心、格式 29、stall_turns=20。
+训练 stall_turns=8，保留上游差异；验证种子前缀 STSLAB_VALID_，不同于训练 R.../C...。
+固定种子用于日常验证；最终报告须另留未参与配置选择的新种子。
+eval 可传 --seed-prefix <新前缀> 切换独立种子集；前缀会写入评测清单。
+默认 STSLAB_VALID_ 保持不变；种子前缀允许英文字母、数字、下划线、连字符。
+eval 的 --device（默认 cuda:2）与 --envs（默认8）用于独立指定并行实验的评测资源。
+
+证据位置
+--------
+artifacts/dependency-check.json：CUDA、模型初始化、课程与 GAE；明确 rollout/update 均为 0。
+artifacts/preflight.json：游戏文件缺口。
+artifacts/engine-selfcheck.json：仅真实成功后生成，含引擎及游戏程序集指纹。
+runs/ironclad-*/：上游 config.json、日志、status.json、latest.pt。
+runtime/、runs/、artifacts/ 忽略提交。
+
+2026-11-27 本机检查：CUDA 的 0、1、2 号卡运算通过。NVML 枚举 4 张卡，但 CUDA runtime
+只报告 3 张；访问 cuda:3 返回 invalid device ordinal，当前配置不依赖它。
+现有游戏文件元数据为 v0.107.1/v0.111.1，尚未准备目标版本；未执行宿主编译、跑局或 PPO。
+
+2026-11-28 兼容性检查（更新上述历史状态）
+--------------------------------------
+用户提供 v0.114.0（a7b9a9c0）安装文件。原始 DLL、PCK 和 release_info.json 未修改。
+已复制运行依赖到 private/game/v0.114.0，使用上游工具从 PCK 提取 224 项本地化资源。
+artifacts/local-runtime.json 已指向此目录；根目录上传的游戏文件也已加入 .gitignore。
+
+python3 scripts/lab.py build 已实际通过：0 个编译错误、4 个上游可空引用警告。
+selfcheck 1：兼容层 184 处（含 61 个补丁），必需项缺失 0，可选项缺失 3；
+六角色各 18 个整局/战斗场景，共 108 个场景、2126 个观测帧，异常/卡住/词表外键均为 0。
+这不是 108 次成功通关，也不是全部规则覆盖证明。
+
+额外协议与模型检查命令：
+timeout --kill-after=10s 240s \
+  "$(command -v python3)" -B -I probes/check_headless_compatibility.py
+
+使用两个独立引擎，每个运行 12 个铁甲场景（2 个整局、三幕各普通/精英/Boss、1 个快照练习）。
+82 对同种子同动作观测逐数组一致；114 条观测经 GPU forward_phi，价值与有效候选 logits 有限。
+2559 个有效词表键顺序匹配；Catalog 读文本时末尾会多出一个空串，探针只去掉末尾空行后比较。
+覆盖 EVENT/MAP/COMBAT/BUNDLE/CARD_SELECT，未声称覆盖全部奖励、商店、药水等决策。
+整局正常终止但未通关；网络随机初始化，不用于评估策略能力。
+战斗 snapshot/restore 及同动作重放一致；直接选路后开战的玩家快照能通过上游课程接口重建练习。
+无 backward、无 optimizer、无权重更新、无 PPO；测试结束后引擎进程已退出。
+
+汇总证据：artifacts/compatibility-summary.json。
+详细日志：artifacts/compatibility-build-selfcheck.log、artifacts/headless-compatibility.json。
+此结论仅覆盖当前文件、当前构建和上述有限场景；不等于客户端逐帧对拍或 sts2-sim 保真验证。
+
+2026-11-29 真实 PPO、恢复与浏览器验收
+-----------------------------------
+smoke 从零完成 4 次更新、32808 步；恢复后再完成 2 次更新，累计 49211 步。
+战斗与局外头均有实际参数变化；模型、Adam、Muon、未来读数头优化器及 EMA 均已核对。
+Muon 43 个活动缓冲继续更新；phi_coef=0 的一个打分头缓冲保持零，是预期行为。
+恢复沿用上游语义：保留权重/优化器/计数，不恢复活动环境和完整随机轨迹。
+8 局 A10 raw 贪心评测正常结束，0 胜，平均 2 层；只证明调用链通畅。
+审计命令（使用 artifacts/local-runtime.json 中的 Python）：
+  <python> -B -I scripts/audit_smoke.py
+性能标定脚本 scripts/calibrate.py 只应在新的标定目录执行，拒绝覆盖现有证据。
+百万步首轮独立使用 runs/ironclad-start；随机基线 initial.pt 由相同 seed/model 构造器重建，
+在训练已启动后写入，绝不替换 latest.pt。首轮与基线使用相同 64 个独立验证种子。
+首轮最终结果以 artifacts/first-run-audit.json 与 docs/stages-1-5-results.txt 为准。

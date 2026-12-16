@@ -1,0 +1,107 @@
+Round6 tmux launch and recovery
+===============================
+Date: 2026-12-02, Asia/Shanghai.
+User authorized the smoke, baseline, formal training and evaluation workflow.
+Live state is authoritative: artifacts/a10-round6-launch/status.json.
+
+Session: sts-a10-round6
+Launcher: scripts/start_round6.py
+Working directory: <checkout>/sts-lab-final
+Python: "$(command -v python3)"
+
+Attach: tmux attach -t sts-a10-round6
+Detach without stopping work: Ctrl-b, then d.
+Read-only concise status: python3 scripts/inspect_round6.py
+Dashboard: http://127.0.0.1:8765 ; select the corresponding experiment.
+
+Workflow
+----------
+1. Prepare and run a10-round6-smoke: three cards, eight PPO updates per arm.
+2. Wait for an explicit evidence review record from the executing agent at
+   artifacts/a10-round6-launch/preflight-reviewed.json. This is an internal
+   audit gate, not a new user permission request. Review real ranges, stage
+   coverage, accepted SPS, memory and the complete smoke audit. The review
+   pins both smoke evidence and the exact ready-plan SHA256.
+3. Run 512 fresh frozen-parent baseline games, prefix STSLAB_A10-ROUND6_VALID_.
+4. Prepare and run a10-round6 using matching smoke/baseline audits.
+5. Freeze/evaluate intermediate and final checkpoints, then independent
+   candidate/parent confirmation. All work stays in the tmux-owned workflow.
+
+Only stage 4 is formal training. The existence of a tmux session or smoke
+updates alone does not establish that formal training has begun. Check the
+workflow state, actual formal log updates and saved checkpoint versions.
+Do not rerun the launcher on existing directories or automatically resume
+needs_review. Preserve failed evidence and inspect owned process IDs first.
+
+Arms: continue (cuda:0), chain_heavy (cuda:1), long_horizon (cuda:2).
+Each has 2 actors x 16 environments, +20M accepted decisions, shared frozen
+R5 v2281 parent. The smoke weights are never used as formal parents.
+Three independent PPO learners, not DDP. Training cap 8h; total training plus
+evaluation reserve 11h from the formal driver's start, with actual +20M target
+ending training earlier. Midpoint evaluations wait for a released GPU.
+Final target for this bounded round: 5%; 10% stretch; neither is a forecast.
+
+Observability changes before source freeze
+--------------------------------------------
+patches/round6/target-manifest.json records the preserved pre-change train.py,
+the strictly observational hook and new target_audit.py. Statistics use exact
+PPO-selected indices after GAE/macro/fight-end centering. No target or gradient
+is changed. Four tests include fixed-batch optimizer/gradient and RNG parity;
+18 scheduler and 6 stage tests also passed before launch.
+The existing dashboard adds target minimum, maximum, out-of-range fraction
+and nonfinite count. Loss, KL, entropy, gradient, sampling and resource plots
+remain available. An out-of-range categorical label is not synonymous with
+a clipped scalar value prediction. Review group-specific statistics in logs.
+
+Evidence and logs
+------------------
+artifacts/a10-round6-launch/status.json : workflow phases, PID and log paths.
+artifacts/a10-round6-launch/*.console.log : phase-level output.
+artifacts/a10-round6-smoke/audit.json : real concurrent smoke validation.
+artifacts/eval-a10-round6-baseline/audit.json : frozen-parent baseline.
+artifacts/a10-round6/status.json : formal learner and evaluation-queue state.
+artifacts/a10-round6/*-train.console.log : individual learner consoles.
+runs/a10-round6-<arm>/log.jsonl : committed updates and health.targets.
+runs/a10-round6-<arm>/curriculum-audit/ : selected data and stage provenance.
+artifacts/a10-round6/audit.json and results.txt : final outcomes, once complete.
+
+Source/config/engine changes invalidate matching smoke evidence. The previous
+R5 bytes remain in artifacts/round5-frozen-sources-before-round6/; the pre-target
+instrumentation train.py is also in artifacts/round6-target-audit-before/.
+The old diagnosis summarizes the state at its own timestamp and is not a
+fresh source audit after this versioned learner patch. Do not rewrite it.
+
+The Windows integration CPU service and its frozen checkpoint are untouched.
+No diagnostic/evaluation snapshots are imported into training. No card,
+monster or HP-threshold gameplay rules are introduced.
+
+Measured preflight (2026-12-02)
+--------------------------------
+The real smoke passed: all three arms completed 8 updates, 96 native engines
+were observed concurrently, with 470.7 seconds of measured learner overlap
+and 47 resource samples. Accepted SPS: continue 1201.7, chain_heavy 1173.7,
+long_horizon 1209.2. Sampled GPU peaks: 18.56/17.81/18.45 GiB; machine RAM
+peak 58.42 GiB. No nonfinite or out-of-support selected targets. C-arm maximum
+was 7.3986. Accepted chain exposure: 14.20% / 25.29% / 11.41%. The increased
+B-arm curriculum therefore changes actual learner exposure as intended.
+These short-run results establish operability, not full-run win-rate gains.
+Preflight review is recorded and the workflow proceeds through the baseline.
+Use live status for the current phase. The tmux window retains its final pane
+after exit; do not mistake a retained completed pane for an active learner.
+
+Formal launch confirmed
+-------------------------
+Formal training started 2026-12-02 00:47:07 Asia/Shanghai. All three arms
+produced eight real updates by the launch verification, reaching v2289 and
+approximately +524K accepted decisions each. Each saved a finite, resumable
+v2288 checkpoint with advanced optimizer counters; initial copies are retained
+in artifacts/a10-round6-launch/first-formal-checkpoints/. All 96 engines were
+live, source/config/parent hashes matched, and no NaN/stuck/stale/drop flags
+were present. See artifacts/a10-round6-launch/launch-confirmed.json.
+The fresh baseline completed 11/512 wins (2.1484%), Wilson95 [1.2038%,3.8058%],
+with no stuck games. This is a development baseline, not the course holdout.
+Early formal rates were 1155-1192 accepted decisions/s; estimated training
+completion around 05:30-06:00 on Dec2, then approximately 2-3h evaluation.
+These are extrapolations, not deadlines or final outcome guarantees. The
+formal driver cap is 08:47:07 for training and 11:47:07 for total evaluation
+completion. Leaving the chat or detaching tmux does not stop the workflow.

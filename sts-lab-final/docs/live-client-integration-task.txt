@@ -1,0 +1,159 @@
+Live Client Integration Task / 实机联调任务
+==========================================
+Updated 2026-12-16, Asia/Shanghai.
+Owner: Dongze Li (李东泽).
+Project: <checkout>/sts-lab-final
+Resume phrase: "继续实机联调任务".
+
+Search source update, 2026-12-16
+---------------------------------
+The frozen 0.2.0 handoff below still uses direct inference. Use its bundled
+README.txt and ACCEPTANCE.txt for that package. Source version 0.3.0 adds
+optional Balanced and Deep search, with setup in docs/client-bridge.txt and
+checks in docs/client-acceptance-checklist.txt. A search session needs a new
+matching package and an explicitly enabled service. Keep the 0.2.0 archive
+untouched. Windows execution of the search controls still requires a live test.
+
+Optional 0.3.0 offline candidate using the same frozen v1669 CPU checkpoint
+  artifacts/client-search-package-001/sts-lab-client-prototype.zip
+  SHA256 7253139f3869168c51585774ce3092f83c0345f9a01569253e85c2a73777891f
+For this candidate use its own bundled scripts and start the compatible
+server with --enable-search --search-workers 4. Raw v1669 direct and Deep
+tests each passed 92 TCP frames from the native encoder. The Deep run
+used search 8 times. Both missing and incomplete histories fell back to Fast.
+See artifacts/client-search-direct-check-002/audit.json and
+artifacts/client-search-deep-check-001/audit.json. These tests use a
+headless fixture and do not measure A10 win rate.
+
+Current handoff
+---------------
+The six offline implementation/preparation items are delivered. The owner
+will perform one consolidated Windows test and acceptance session afterwards.
+Original-game installation, rendering, native signal delivery, input handling,
+execution and full-run acceptance remain PENDING. No live Demo is claimed.
+For the original 0.2.0 session follow the checklist inside the archive.
+Offline completion evidence: docs/offline-client-completion.txt.
+
+Use the NEW candidate:
+  artifacts/client-package-003/sts-lab-client-prototype.zip
+ZIP SHA256:
+  3b1b08134ee90e9c832f614f303dd4b29d147f1813aae5743aac69f5f580fc5a
+Mod version 0.2.0; DLL SHA256:
+  bc89bfb1491bc3647051cae2fd16f624472db49fabc01753194858e1340ef3bf
+Manifest and package verification:
+  artifacts/client-package-003/manifest.json
+  artifacts/client-package-003/package-audit.json
+The archive contains 18 files: Mod/catalogs/config/notices, four PowerShell
+scripts, README, acceptance checklist, offline validation summary and manifest.
+Package -002 is preserved as historical limited-scope fallback. Never mix a
+new DLL with its old configuration: the new default-relic catalog is required.
+
+Frozen integration identity
+----------------------------
+Game v0.114.0, single-player Ironclad, target A10, public observation v29.
+Game assembly SHA256:
+  ddceb87905b6096deb7be975922e24a53992453675df26df545b1c46b1826c5d
+Frozen checkpoint:
+  artifacts/eval-a10-round3-late_boss-final/checkpoint.pt
+Raw weights, version 1669, fast direct policy, no search.
+Checkpoint SHA256:
+  c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588
+This is an integration candidate; it is not a best-model/win-rate claim.
+
+Windows runs the game, Mod and SSH tunnel. Server CPU runs inference.
+The owner has no NVIDIA GPU on Windows; no local CUDA/model setup is needed.
+Training is a separate task and cannot silently change this frozen identity.
+No training runtime, experiment or upstream reference was modified by the
+offline integration work; frozen identities are independently recorded in
+artifacts/client-offline-001/frozen-identities-final.json.
+
+Implemented coverage and measured limits
+----------------------------------------
+Combat, repeated rest, nested hand/deck/grid selection, rewards/card rewards,
+bundles, map, events/ancient dialogue/Crystal Sphere, shops/fake merchant,
+treasure/relic offers, native reward/room/act continuation and terminal pause.
+Advice, Step, Auto, Pause and bounded wait/disconnect handling are implemented.
+Policy choices, protocol defaults and UI continuations are labeled separately.
+Generic relic overlays reuse Treasure encoding; separate training coverage
+is unproven. Unknown overlays/tutorials pause for manual completion.
+Training/evaluation loop-cut and stall-loss rules are not installed in Mod.
+
+Final native/handler evidence: artifacts/client-bridge-check-015/audit.json.
+435 native frames matched the source-linked encoder; 435 handler actions
+matched independent upstream greedy inference; 435 saved-frame replays matched.
+58 controller checks, 29 selection checks, 35 flow fixtures and 55 Python tests
+passed. The final Mod/probe/package builds passed. The Mod build retains one
+existing upstream nullable warning; local probe has no warnings.
+The full native trajectory reached GameOver, not a claimed win. Treasure,
+Bundle and Minigame policy frames were absent in this trajectory; dedicated
+fixtures cover relevant candidate semantics/API contracts instead.
+Memory HTTP-handler mean 11.26 ms, P95 15.04 ms, max 28.47 ms. These exclude
+TCP, SSH, Windows and animation. Sockets are denied in the current sandbox;
+PowerShell is not installed. Neither the network nor Windows scripts were
+executed in this offline phase. Old loopback results remain historical only.
+
+Prepare the server before involving the owner
+---------------------------------------------
+Inspect actual processes/ports before starting anything:
+  tmux list-sessions
+  ss -ltnp
+  curl --noproxy '*' --fail --silent --show-error --max-time 5 http://127.0.0.1:8770/health
+A previous ready observation is not current service proof. The offline phase
+did not start or stop a persistent inference service. If a matching service
+is running, reuse it. Never terminate an unknown port owner or start duplicates.
+If no service exists, launch from this workspace in a dedicated session:
+  "$(command -v python3)" scripts/policy_service.py \
+    --checkpoint artifacts/eval-a10-round3-late_boss-final/checkpoint.pt \
+    --device cpu --threads 2 --port 8770
+Preserve stdout/stderr in artifacts/client-policy-service.log. Confirm ready,
+CPU, public v29, fast/no-search and all package hashes from /health.
+
+One consolidated Windows session
+--------------------------------
+Collect once: actual game installation path, SSH destination/port, whether
+the game runs smoothly and recording availability. Do not request credentials
+or repeat the already answered NVIDIA question. Use a disposable new run with
+Mod loaded from the start and other gameplay-affecting Mods disabled.
+Extract the full -003 archive. Follow README.txt and ACCEPTANCE.txt inside it.
+Install script verifies hashes and backs up old Mod outside mods/; -WhatIf is
+available. Offline and online check scripts produce explicit bounded reports.
+The tunnel stays on loopback; a non-default local port must match config.
+
+Complete installation/control, nested choices, room coverage, recovery and
+evidence checks in the checklist. Unvisited branches remain NOT TESTED, not
+PASS. Record all manual fallbacks. Freeze and diagnose a reproducible failure
+before continuing unrelated tests against a broken build.
+
+Evidence and failure triage
+---------------------------
+Create artifacts/live-client-session-YYYYMMDD-NNN/ and preserve:
+  session-notes.txt, health-check JSON, manifest, client-log.jsonl,
+  relevant service-log excerpt, screenshots and original-game video.
+Locate the actual Godot user-data sts-lab-bridge.jsonl path on Windows.
+Record versions/hashes, seed/difficulty, PASS/FAIL/NOT TESTED by checklist item,
+manual interventions, latency boundaries and exact reproduction steps.
+
+Use scripts/analyze_client_session.py for a trace/failure/timing report;
+optionally replay only inference with the exact frozen checkpoint. See guide.
+No service health: inspect process/log/port and proxy bypass.
+Windows-only health failure: inspect SSH destination/tunnel/local port.
+No panel: inspect installation, Mod enablement and startup game/catalog checks.
+Wrong action/target/duplicate: preserve frame/request/dispatch IDs and footage.
+Poor legal play: record for training analysis, separate from bridge defects.
+Hash mismatch: restore a matching set or create an explicitly validated new
+package; never edit hashes merely to silence incompatibility.
+
+Next milestones and task separation
+-----------------------------------
+Next action is the owner's consolidated real-client acceptance, followed by
+fixes and targeted regressions for actual failures. The first course Demo
+also needs dashboard evidence from docs/first-demo-acceptance.txt. Only after
+that demonstrated flow write the English Milestone and retrospective Proposal
+with actual dates; their hard submission deadlines remain canceled.
+
+For model training, resume using its own current experiment status/runbook.
+Its primary target remains >=30% point-estimate A10 full-run win rate on at
+least 1000 independent fresh holdout seeds, with a 95% interval, by Dec 21.
+Integration checks and selected recordings cannot establish that target.
+Subsequent training weights do not replace the frozen integration model
+without an explicit versioned update and matching package/regression evidence.

@@ -1,0 +1,34 @@
+STS Lab Client Prototype — Third-party provenance
+================================================
+Local bridge, inference service, validation probes, and packaging are new
+project code produced with AI coding assistance under the project owner's
+direction. Attribute that assistance in course submissions.
+
+AlphaDefect-Public, MIT (retain its LICENSE and NOTICE):
+https://github.com/hmty-CHEN/AlphaDefect-Public
+Commit f77831b6ea77b8ece32daf1912154ae081da875c, game-v0.114.0.
+The csproj links Observation*.cs, Obs/**/*.cs, Decision.cs, Vocab.cs,
+Compat/GameCompat.cs, and AgentCardSelector.cs without editing those files.
+EncoderContext.RestHealInfo and RunSessionMap.Travelable adapt the matching
+RunSession.cs calculations. Combat/rest candidate predicates and ordering
+follow RunSession.CombatDecision/RestDecision. Selection, reward, map, event,
+shop, treasure and Crystal Sphere candidate semantics likewise follow the
+pinned RunSession builders. Local live adapters obtain their contexts from
+visible native UI and dispatch through inspected v0.114.0 native callbacks.
+The generic relic overlay reuses Treasure/PickRelic encoding as a disclosed
+extension; the upstream adapter has no separate decision for that screen.
+The headless Bootstrap, TestMode, fake UI, and game-rule patches are not
+included or installed in the client. DrawTop's public-event observer is.
+Consult the upstream NOTICE for game-derived content distinctions.
+
+STS2MCP, MIT (retain its LICENSE):
+https://github.com/Gennadiyev/STS2MCP
+Commit 55e064850a68f3b4cde7e5fd525bf9b2dec4e885.
+Studied McpMod.cs, McpMod.Actions.cs, McpMod.Helpers.cs, StateBuilder,
+csproj and manifest. The game action-queue execution and visible rest-site
+button approach are adapted from these examples. No MCP server or upstream
+general-purpose action API is required or included by this client.
+
+The client depends on the user's matching game installation (sts2.dll,
+GodotSharp.dll and Harmony). These proprietary/dependency binaries are not
+included in the package. References remain unmodified study copies.

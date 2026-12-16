@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-12-01",
+  "purpose": "Live original-game adapter and inference prototype",
+  "sources": [
+    {
+      "name": "AlphaDefect-Public",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public",
+      "commit": "f77831b6ea77b8ece32daf1912154ae081da875c",
+      "subdirectory": "game-v0.114.0",
+      "use": "source-linked v29 encoder, types, vocabulary, and adapted public decision predicates",
+      "license": "MIT; retain upstream LICENSE and NOTICE"
+    },
+    {
+      "name": "STS2MCP",
+      "url": "https://github.com/Gennadiyev/STS2MCP",
+      "commit": "55e064850a68f3b4cde7e5fd525bf9b2dec4e885",
+      "use": "study/adaptation of game action queue, lifecycle, rest-site button, and manifest patterns",
+      "license": "MIT"
+    }
+  ],
+  "external_dependencies": "Matching user-supplied v0.114.0 game assemblies; not redistributed",
+  "upstream_modifications": "none"
+}

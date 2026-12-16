@@ -1,0 +1,13 @@
+references/
+artifacts/
+.cache/
+**/bin/
+**/obj/
+__pycache__/
+.venv*/
+private/
+runtime/
+runs/
+/SlayTheSpire2.pck
+/data_sts2_windows_x86_64/
+/release_info.json

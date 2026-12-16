@@ -1,0 +1,124 @@
+Ironclad A10 failure review | 14 December 2026
+============================================
+
+The promoted v7475 policy won 675 of 2,048 fresh whole runs (32.96%, Wilson
+95% interval 30.96–35.03%). Its parent, v6864, won 611 (29.83%) on the same
+seeds. The candidate recovered 360 parent losses and lost 296 parent wins.
+The net gain was 64 runs, or 3.13 percentage points (paired exact p=0.0138).
+Both policies played greedily under the same v0.114.0 engine. Neither had a
+stuck run in confirmation.
+
+Where runs end
+--------------
+                                       v6864       v7475      AlphaDefect RV1
+Runs                                   2,048       2,048               1,000
+Act 1 loss                               244         254                  46
+Act 2 loss                               293         287                  50
+Act 3 loss before the final bosses        56          72                  14
+First final boss loss                    289         222                  42
+Second final boss loss                   555         538                 183
+Whole-run win                            611         675                 665
+
+Share reaching the first final boss   71.04%      70.07%              89.00%
+First boss pass given entry           80.14%      84.53%              95.28%
+Second boss pass given entry          52.40%      55.65%              78.42%
+
+The paper column uses its v0.113.1 fresh RV1 greedy loss records, on a
+different seed pool. Its two boss-entry counts are reconstructed from wins
+and losses at each boss. The two local policies are paired seed by seed.
+Two v7475 losses occurred on a different floor from their last recorded
+fight and count towards the pre-boss stage only. All 1,373 losses are included.
+
+The final chain accounts for 760 of 1,373 losses. The approach to the chain
+accounts for 613, including 151 in the Act 1 boss and 176 in the Act 2 boss.
+Act 2 Kaiser Crab ended 87 of 559 visits (15.56%). The Insatiable ended
+47/537 (8.75%) and Knowledge Demon 42/587 (7.16%). In final boss slot two,
+loss counts were 191/408 for Aeonglass, 177/403 for Queen and 170/402 for
+Test Subject. With the current 1,213 second-boss entries, even winning every
+one would yield 59.23% whole-run wins. This ceiling holds only with arrival
+counts fixed.
+
+Resources on the second boss
+----------------------------
+Entry HP as share of maximum           Wins / entries          Win rate
+Below 25%                                    9 / 125              7.20%
+25% to below 50%                            91 / 294             30.95%
+50% to below 75%                           241 / 399             60.40%
+At least 75%                               334 / 395             84.56%
+
+Of 538 losses at the second boss, 319 entered below half HP, and 61 entered
+at or above three quarters. Holding the HP band at 50% to below 75%, the
+observed win counts were 79/182 with no potions, 108/146 with one, and
+54/71 with at least two. Decks, relics, route quality and prior fights vary
+alongside those resources. These figures describe associations.
+
+Two original trajectories checked in the native engine
+-------------------------------------------------------
+Cases were the first seed in sorted order meeting two descriptive criteria
+among runs where both policies reached boss two. For a regression, v7475
+entered above 78% HP and the parent won. For a shared loss, v7475 entered
+below 15% HP. Recorded prefixes, candidate actions, public combat frames and
+the observed deaths were reproduced before branching. Each test enumerated
+every legal action sequence within its horizon at the original RNG state.
+Distinct action orders can reach the same state. Counts describe paths, not
+their probabilities. These diagnostics use two post-hoc cases.
+
+0072. v7475 faced Queen with 83/83 HP and one attack potion. It used that
+potion in turn 2, then entered Test Subject with 79/83 HP and no potions.
+With 5 HP and 3 energy it chose End Turn on turn 12. All 15 legal continuations
+from that turn ended in death. Starting one turn earlier at 6 HP, all 318
+legal continuations ended in death before the next decision on turn 13.
+v6864 reached the same encounter with 106/106 HP, used a Blood Potion on
+turn 11 and won. Its deck and relic inventory also differed. The comparison
+does not isolate the effect of the potion or identify the earliest mistake.
+
+0130. v7475 entered Queen with 100/115 HP and two potions, used both, and
+entered Aeonglass with 15/116 HP and no potion. All 35 legal action sequences
+from the first decision of that fight lost before a second player turn.
+The parent entered Aeonglass with 12/121 HP and also lost. An intervention
+to save the candidate on this particular trajectory would have to occur
+before the first decision at Aeonglass.
+
+Training-scale comparison
+-------------------------
+The AlphaDefect Ironclad release is an EMA checkpoint trained for 1,371,026,272
+decisions. It scored 67.9% greedy or 73.1% with 32-simulation search in boss
+and elite fights on the 1,000 R1 seeds. It scored 66.5% greedy on fresh RV1.
+Local v7475 has 435,405,415 decisions; the last R12 checkpoint v9915 has
+595,389,154. At the nearest routine evaluations, the paper's trailing
+12-evaluation raw-weight means were 22.57% at 435.36M decisions, 34.68% at
+595.25M and 60.39% at 749.85M. Those evaluations reused a 384-seed pool.
+Local R12 development results on 512 shared seeds peaked at 189/512 for
+v7475 and ended at 149/512 for v9915. The last checkpoint did not receive
+an independent confirmation. These panels do not establish which system is
+more sample-efficient.
+
+AlphaDefect halved learning rates and increased batch size at approximately
+0.60B and 0.68B decisions. Its Table 5 control reached 57.3% greedy with
+raw weights at 0.74B. The branch continued from 0.60B without combat
+practice reached 58.1% (+0.8 points, paired 95% interval −3.0 to +4.6).
+This comparison covers that branch and schedule only. The ten local R12
+blocks retained a 65,536-decision batch, gradient accumulation 1, Adam
+learning rate 0.00015 and Muon learning rate 0.0003. Local v7475 contains
+EMA tensors, while the confirmation evaluated the raw weights. Neither a
+schedule effect nor an EMA effect has been isolated locally.
+
+The cheapest next comparison is raw versus EMA on reserved development
+seeds. For the next training block, retain whole-run sampling, test a
+lower learning rate and a larger effective update batch, and use the same
+development panel to decide promotion. Track first final boss arrival as
+well as conditional boss pass rates. Use new confirmation seeds after
+choosing the next candidate.
+
+Evidence and reproduction
+-------------------------
+python3 scripts/review_round12_failures.py
+python3 scripts/review_round12_failures.py --plot   (requires matplotlib)
+Run scripts/review_round12_turn.py with the configured RL Python and engine.
+Inputs and outputs are under artifacts/round12-review/ and the two R12
+confirmation directories. Upstream data are pinned at f77831b6ea77.
+
+https://arxiv.org/html/2611.31076v2
+https://github.com/hmty-CHEN/AlphaDefect-Public/blob/main/results/losses/losses_ironclad_rv1_greedy.csv
+https://github.com/hmty-CHEN/AlphaDefect-Public/blob/main/paper/scripts/make_learning_curves.py
+https://github.com/hmty-CHEN/AlphaDefect-Public/blob/main/docs/26_ironclad_and_necrobinder.md

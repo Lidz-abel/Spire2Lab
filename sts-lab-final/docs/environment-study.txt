@@ -1,0 +1,170 @@
+环境使用研究（2026-11-27）
+========================
+
+范围
+----
+直接检查 sources.lock.json 固定的两份公开源码。
+目标是弄清他们怎样提供可训练环境，不把旧项目的实现当作前提。
+目前的学习示例、编译验证和未来训练环境是不同交付物。
+
+一、先区分三种组件
+------------------
+
+AlphaDefect / engine/Sts2Headless
+  运行游戏 sts2.dll 的实际规则，替代 Godot 表现层以及与界面有关的交互。
+  支持整局与单场战斗，有完整决策协议、丰富观测和 Python 客户端。
+  需要自己提供对应版本的游戏 DLL、依赖和必要资源。
+  它是论文主结果的训练环境。直接加载游戏规则仍需要检查宿主的 UI 替代与补丁。
+
+sts2-sim / src/Sts2Sim.Core
+  独立 C# 规则移植库，构建不需要游戏文件。
+  有整局驱动与外部决策回调，也有基础观测编码和动作解码工具。
+  公开仓库没有可直接启动的完整 Python PPO 服务；库与训练服务之间还需连接层。
+
+AlphaDefect / engine/Sts2SimServe
+  基于 sts2-sim 的战斗搜索服务。
+  Server.cs 的 reset 明确只接受 mode=transplant；从存档移植到指定战斗。
+  支持 step/save/load/reseed，并不提供从先古之民开始的 mode=run 整局 reset。
+  不应把这个服务当作论文附录 F 的整局模拟器训练宿主。
+  本次检查的公开入口中未找到附录 F 所述完整模拟器训练宿主。
+
+二、AlphaDefect 实际怎样运行
+--------------------------
+
+调用链（以下相对路径均在 references/AlphaDefect-Public 内）：
+
+python/sts2rl/train.py
+  -> 启动 actor 采样进程
+python/sts2rl/actor.py
+  -> 每个 actor 创建 VecEnv；部分环境 mode=run，部分 mode=combat
+python/sts2env/env.py
+  -> 每个环境启动一个 dotnet Sts2Headless.dll serve 子进程
+engine/Sts2Headless/Program.cs
+  -> 注册游戏程序集 -> Bootstrap.Init -> Vocab.Load -> Server.Run
+engine/Sts2Headless/Bootstrap.cs
+  -> Pump、GodotShim、GameShim、测试配置、本地化、ModelDb 初始化
+engine/Sts2Headless/Server.cs
+  -> reset 创建会话，step 选择候选，编码并返回下一决策帧
+engine/Sts2Headless/Engine/RunSession.cs
+  -> GetDecision / Choose；处理战斗和局外选择，并驱动异步逻辑到下一决策点
+
+一次训练 step 是一次玩家选择，不是动画帧，也不一定是一整回合。
+选牌等嵌套选择会产生新的决策点。网络输出候选下标。
+进程 stdin 接收一行 JSON；stdout 返回小端 int32 长度加二进制内容。
+程序把普通日志转到 stderr，防止日志污染协议。
+
+整局请求的形状：
+  {"op":"reset","mode":"run","character":"IRONCLAD","ascension":0,"seed":"STUDY1"}
+动作请求的形状：
+  {"op":"step","action":0}
+结束：
+  {"op":"close"}
+上面 action=0 只是协议举例，实际必须读取当下候选。
+
+Python 对应接口：
+  Sts2Env.reset_run(character, ascension, seed)
+  Sts2Env.reset_combat(spec)
+  Sts2Env.step(action)
+  VecEnv 批量管理多个进程。
+
+训练侧细节：
+  actor.py 的整局训练 ascension 当前写为 10；环境支持 A0 不等于训练器已配置成 A0。
+  训练 reset 可请求 snapshots、route_summary、privileged 等；特权字段只供 critic。
+  公开策略输入、特权价值输入、调试状态不能混用。
+  默认有部分自动领奖行为，Server.cs 记录了 auto_gold/auto_relics 开关。
+  loop_cut / stall_turns 会改变可选动作或判定停滞；复现实验需要记录开关。
+
+依赖与操作：
+  顶层面向 v0.113.1；另有 game-v0.111.0 和 game-v0.114.0 目录。
+  Sts2Headless.csproj 引用 sts2.dll、GodotSharp.dll、0Harmony.dll。
+  GameAssemblies.cs 按 STS2_GAME_DIR 或构建时 Sts2GameDir 加载运行依赖。
+  README 要求从正版安装准备相应游戏目录，并提取所需本地化资源。
+  使用目标版本目录里的项目构建，例如：
+    dotnet build game-v0.114.0/engine/Sts2Headless/Sts2Headless.csproj -c Release \
+      -p:Sts2GameVersion=v0.114.0 -p:Sts2GameDir=/absolute/path/to/matching-game
+    dotnet game-v0.114.0/engine/Sts2Headless/bin/Release/net9.0/Sts2Headless.dll selfcheck
+  上述为上游用法说明，本目录尚未准备匹配版本游戏文件，未运行这些命令。
+  python/sts2env/env.py 还把 dotnet 路径写为 ~/.dotnet/dotnet，部署时需要配置适配。
+  tools/remote 脚本包含脱敏占位符，不能原样作为我们的启动脚本。
+
+三、sts2-sim 实际怎样运行
+-----------------------
+
+源码入口（相对 references/sts2-sim）：
+  README.md 的 FirstChoiceDecisions 示例
+  src/Sts2Sim.Core/Runs/RunState.cs
+  src/Sts2Sim.Core/Runs/RunDriver.cs
+  src/Sts2Sim.Core/Runs/IRunDecisionSource.cs
+  src/Sts2Sim.Core/Runs/CombatDecision.cs
+  src/Sts2Sim.Core/Combat/CombatEngine.cs
+
+公开示例的顺序：
+  ModelDb.Init(ContentRegistry.AllTypes)
+  -> 根据 seed 生成 act 列表
+  -> new RunState(seed, acts, ascensionLevel)
+  -> 添加 Player.CreateForNewRun(ModelDb.Character<Ironclad>(), run)
+  -> new RunDriver(run, decisionSource)
+  -> await driver.RunAsync(maxFloors)
+
+RunDriver 遇到选择时 await IRunDecisionSource 的回调：
+  地图、战斗、奖励、商店、休息处、普通事件、特殊事件、卡牌选择、
+  宝箱遗物、后续幕起点地图。
+回调返回语义动作后，驱动继续结算，直到下一次选择或终局。
+
+最容易误解之处：接口只强制实现地图和战斗。
+其他方法有默认实现，例如离开商店、默认领奖、默认选牌、拿第一个宝箱遗物。
+所以“实现两个方法能跑局”并不等于“网络负责整局所有决策”。
+后续连接 Python 时可以让回调挂起等待动作，再完成 Task；这是可行的接入设计，
+不是声称我们已经实现了该服务。可以先用标准输入输出理解协议，再测是否需要优化。
+
+基础 RL 工具的边界：
+  Rl/ObservationEncoder.cs / ActionDecoder.cs / ActionSpaceLayout.cs
+  已有固定动作槽、合法动作掩码与部分公开状态编码。
+  但 ObservationSnapshot 的 EnemySnapshot 没有敌人 ID，也没有完整能力列表；
+  CardSnapshot 提供的数值亦较少，不能直接替代 AlphaDefect 的实体编码。
+  EncodeCombatDecision 只枚举出牌和结束回合；普通战斗药水使用未进入该动作掩码，
+  即使底层 CombatDecision.UsePotion 已支持使用药水。
+  PendingDecision / DecisionType 也未专门列出宝箱遗物选择。
+  固定动作容量及目标映射需要进一步检查，不能无条件宣称所有合法动作已覆盖。
+
+随机与恢复：
+  顺序随机数用于和原版相同种子/动作的对照。
+  CreateKeyedForLabels 是有意不同的随机规则，不能混作原版一致性模式。
+  CombatState.Clone、CloneExact、CloneReseeded 用途不同。
+  后续源码核查纠正：RunState.Clone.cs 已有 CloneExact / CloneReseeded。
+  只支持稳定边界，拒绝活动战斗和待执行生命周期回调等状态；README 的说明落后。
+  战斗中克隆与整局稳定边界克隆是不同入口，课程恢复仍需适配快照协议。
+  README 仍声明已知保真差异；单次示例或上游测试不能取代铁甲战士轨迹对拍。
+
+四、目前如何选择
+----------------
+
+为了学习他们的完整训练流程：先沿 AlphaDefect 的原版无头宿主调用链阅读和复现。
+它已经提供整局决策、丰富观测和训练器之间的完整连接。
+
+为了独立运行模拟环境：直接用 sts2-sim 的 Core + RunDriver 跑上游风格示例。
+若最终以它训练，需要补齐整局服务、决策覆盖与观测，或获得可复现的整局桥接。
+不能假定将 AlphaDefect 的 engine 改一个字符串就能切换到 sts2-sim：
+其公开 Python env.py 的后端枚举只有 csharp / rust，而 csharp 指原版宿主。
+
+当前建议先完成上述使用核查，再确定最终训练后端；尚未开始 PPO 实现或训练。
+CombatSolver 不承担上述整局训练环境角色，本阶段不需要作为运行依赖。
+
+五、本次验证
+------------
+
+已经完成：两份仓库下载，记录完整提交，核对上述源码与调用流程。
+已准备：probes/SimProbe，按上游初始化/回调模式启动 Ironclad A0。
+  end-turn 模式用于复现 README 的最简单策略；first-legal 使用上游掩码和解码器。
+  只接管地图与战斗，其余默认行为明确保留，因此不能据此声称完整 RL 控制。
+  重复运行仅比较这些回调的观测/动作和终局结果，不是原版逐帧对拍。
+
+运行命令（从项目根目录执行；DOTNET 指向任意已安装的 .NET 9 SDK）：
+  "$DOTNET" build probes/SimProbe/SimProbe.csproj -c Release
+  python3 probes/run_probe.py --dotnet "$DOTNET" --output artifacts/sim-probe-001
+
+本次构建在 NuGet 依赖恢复阶段停止：System.IO.Hashing 9.0.0 尚未下载。
+获准联网后仍发生 TLS unexpected EOF；curl 对 NuGet 主站及微软备用源也连接失败。
+因此 Core 和学习示例均未完成编译，未执行跑局或原版对拍。
+Python 驱动语法、来源 JSON 格式及上游无源码改动已检查。
+详细状态见 artifacts/validation.json。恢复下载后先原样构建示例，不修改依赖版本掩盖问题。

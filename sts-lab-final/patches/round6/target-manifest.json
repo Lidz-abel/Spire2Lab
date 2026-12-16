@@ -1,0 +1,14 @@
+{
+  "id": "round6-target-audit-v1",
+  "time": 1796142447.0650835,
+  "enable_env": "STSLAB_CURRICULUM_AUDIT=1",
+  "before": {
+    "runtime/alphadefect-v0.114.0/python/sts2rl/train.py": "3fbe60a0e3d3e7eaae8cafddef70a053b68c1b0a5ff8c082867f038dd4c7fbc3"
+  },
+  "archive": "artifacts/round6-target-audit-before",
+  "after": {
+    "runtime/alphadefect-v0.114.0/python/sts2rl/train.py": "51397cf08c68229ccc8dc255fea5a11286c863db2b797e63726944ebb88e1b4f",
+    "runtime/alphadefect-v0.114.0/python/sts2rl/target_audit.py": "58ee2a1c998257de2263b0cc091e609da1fcb1f42f6a16142b9dac2cb5242c51"
+  },
+  "scope": "Read-only exact accepted target statistics; no learning computation changed"
+}

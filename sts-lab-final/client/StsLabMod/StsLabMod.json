@@ -1,0 +1,10 @@
+{
+  "id": "StsLabMod",
+  "name": "STS Lab Decision Assistant",
+  "author": "Dongze Li",
+  "description": "Ironclad policy bridge with optional public-information search. Live acceptance pending.",
+  "version": "0.3.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": true
+}

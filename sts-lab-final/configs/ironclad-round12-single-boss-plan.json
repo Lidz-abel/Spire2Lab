@@ -1,0 +1,19 @@
+{
+  "experiment": "R12 single-GPU continuation from v6864 with second Boss practice",
+  "gpu_uuid": "GPU-00000000-0000-4000-8000-000000000003",
+  "parent_checkpoint": "runs/a10-round11-boss40-block3/snapshot-final.pt",
+  "parent_sha256": "068dacc4b3fb6e4f05edd392b245137897939c0f3d28ac4c71d1e34111243c3a",
+  "blocks": 10,
+  "added_steps_per_block": 20000000,
+  "absolute_milestones": true,
+  "stop_on_deterioration": false,
+  "wait_for_gpu": true,
+  "shared_gpu_min_free_mib": 40960,
+  "train_hours_per_block": 12,
+  "validation_runs": 512,
+  "confirmation_runs": 2048,
+  "training_seed": 1207,
+  "training_overrides": {"actors": 3, "envs_per_actor": 16, "second_boss_share": 0.40},
+  "full_curriculum_audit": false,
+  "selection": "Compare v6864 and the ten successive checkpoints on the same fresh development seeds. Retain the earliest winner on ties. Confirm a newly selected model against v6864 on independent paired seeds."
+}

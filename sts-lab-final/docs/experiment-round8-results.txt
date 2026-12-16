@@ -1,0 +1,81 @@
+Round 8 results for single-player Ironclad A10
+============================================
+
+Round 8 block 2 won 345 of 2,048 games on fresh confirmation seeds
+(16.85%, Wilson 95% interval 15.29% to 18.53%). Its frozen R7 parent won
+180 games on the same seeds (8.79%, 7.64% to 10.09%). The paired gain was
+8.06 percentage points, with a 95% bootstrap interval of 6.25 to 9.86 points.
+R8 alone won 266 seeds, R7 alone won 101, and both won 79. The two-sided
+exact paired test gives p = 2.97e-18. The course target remains 30% on a
+separate final evaluation. R7 previously scored 191/2,048 on a different
+confirmation set. Within-round comparisons use the 180-win R7 result.
+
+Training and selection
+----------------------
+One local RTX 4090 ran a PPO learner and three actors with 16 environments
+each. Relative to R7, the actor count increased from two to three, and the
+Act 1/2/3 weights within Boss practice changed from 12/24/64 to 24/32/44.
+Training continued for 40,124,961 accepted decisions and 612 updates across
+two blocks. Training finished at 20:56 on Dec 7, 2026, and the experiment
+finished at 22:23 Asia/Shanghai, about 8 hours 21 minutes after launch.
+The game was v0.114.0. Evaluations used raw policy weights.
+
+Checkpoint       Cumulative decisions   Shared development seeds    Confirmation
+R7 v3199                  155,045,910           43/512   8.40%      180/2,048   8.79%
+R8 v3505                  175,108,516           66/512  12.89%          --
+R8 v3811                  195,170,871           91/512  17.77%      345/2,048  16.85%
+
+The second block added 25 net development wins over the first (66 seeds
+won only by block 2 and 41 only by block 1, exploratory paired p = 0.0199).
+The selection rule sent block 2 and the parent to independent confirmation.
+Block 1 has only a development estimate. Across each training block, sampled
+full runs won 1,500/25,893 (5.79%) and 1,750/25,140 (6.96%), respectively.
+Closed logs record zero NaN-skipped updates, stale steps and dropped items.
+
+Where the improvement occurred
+------------------------------
+All percentages in the first five rows use all 2,048 confirmation seeds.
+The last two rows use the runs entering the respective Act 3 Boss fight.
+
+Outcome                                  R7                       R8
+Reached Act 2                       1,769  86.38%             1,725  84.23%
+Reached Act 3                       1,355  66.16%             1,399  68.31%
+Reached Act 3 first Boss            1,225  59.81%             1,304  63.67%
+Reached Act 3 second Boss             714  34.86%               931  45.46%
+Won the run                           180   8.79%               345  16.85%
+Passed first Boss after entry    714/1,225  58.29%         931/1,304  71.40%
+Passed second Boss after entry     180/714  25.21%           345/931  37.06%
+
+R8 reached the second Boss on 217 more seeds and converted a larger share
+of those entries into wins. R8 also lost 44 more runs in Act 1. Of those
+additional deaths, 21 were at elites, 18 at the Boss and five at ordinary
+encounters. By contrast, Act 2 deaths fell from 414 to 326. Mean floor moved
+only from 40.19 to 40.29, masking the change in full-run outcomes.
+
+Of 1,703 R8 losses, 744 occurred before the final Boss pair, 373 at its
+first fight and 586 at its second. Together the pair accounts for 56.31%
+of losses. At the second fight, R8 entrants averaged 52.3% of maximum
+HP and 0.53 potions, versus 46.9% and 0.31 under R7. These figures mix
+different surviving runs, decks and encounters. They motivate a matched
+entry-state replay experiment to separate combat decisions from preparation.
+The run also changed training volume, sampling concurrency and curriculum
+together, so it cannot identify the effect of any individual change.
+
+The continued development gain supports another continuation from v3811.
+Preserve the present model as the control, track Act 1 losses and measure
+full-run wins at intermediate checkpoints. Use fresh confirmation seeds
+after selection. One training lineage provides no reliable estimate of
+how many additional decisions will close the 13.15-point gap.
+
+Evidence and checkpoint
+-----------------------
+Selected weights     runs/a10-round8-4090-block2/snapshot-final.pt
+SHA-256              ed9508fd56f92048424fa3946fe7358d9d0dc3ae1458c919ff4b290cd85152a4
+Run and pairing      artifacts/a10-round8-4090/status.json
+Paired game traces   artifacts/eval-a10-round8-4090-{parent,selected}-confirmation/runs_s0.jsonl
+Illustration         artifacts/round8-review/results.png
+
+Intervals for individual win rates use the Wilson score method. The interval
+for the gain resamples the 2,048 matched seed pairs 20,000 times using the
+existing retrospective helper and RNG seed 707. The experimental unit is
+a game seed for these fixed checkpoints.

@@ -1,0 +1,28 @@
+--- a/python/sts2rl/config.py
++++ b/python/sts2rl/config.py
+@@ -33,6 +33,7 @@
+     actors: int = 2                 # 采集进程数
+     envs_per_actor: int = 6         # 每个采集进程管理的引擎进程数
+     actor_device: str = "cpu"       # 采集进程的推理设备：cpu 或 cuda
++    actor_devices: str = ""         # Optional comma-separated devices for local actor ranks.
+     learner_device: str = "cpu"     # 学习进程的设备
+     actor_threads: int = 1          # 采集进程的 torch 线程数（CPU 推理时）
+     learner_threads: int = 4
+--- a/python/sts2rl/actor.py
++++ b/python/sts2rl/actor.py
+@@ -144,6 +144,15 @@
+         except OSError:
+             pass
+     try:
++        if cfg.actor_devices and 0 <= rank < cfg.actors:
++            devices = cfg.actor_devices.split(",")
++            if len(devices) != cfg.actors:
++                raise ValueError("actor_devices requires one device per local actor")
++            cfg.actor_device = devices[rank].strip()
++            device = torch.device(cfg.actor_device)
++            if device.type == "cuda" and device.index is not None:
++                torch.cuda.set_device(device)
++            print(f"Local actor {rank} on {device}", flush=True)
+         _actor_loop(rank, cfg, weights_path, out_queue, stop_event)
+     except Exception:
+         out_queue.put(("error", rank, traceback.format_exc()))

@@ -1,0 +1,67 @@
+{
+  "status": "completed_audited_and_analyzed",
+  "training_seed": 303,
+  "require_shared_parent": true,
+  "validation_prefix": "STSLAB_R3_VALID_",
+  "confirmation_prefix": "STSLAB_R3_CONFIRM_",
+  "arms": [
+    {
+      "name": "control",
+      "parent_checkpoint": "artifacts/eval-a10-round2-control-final/checkpoint.pt",
+      "parent_sha256": "0d1dcbfa06a161d3a81b1b4144a97916fdc3f1528eb5fd7296a69e8a74ff36ff",
+      "parent_version": 1059,
+      "parent_steps": 34726992,
+      "overrides": {}
+    },
+    {
+      "name": "late_boss",
+      "parent_checkpoint": "artifacts/eval-a10-round2-control-final/checkpoint.pt",
+      "parent_sha256": "0d1dcbfa06a161d3a81b1b4144a97916fdc3f1528eb5fd7296a69e8a74ff36ff",
+      "parent_version": 1059,
+      "parent_steps": 34726992,
+      "overrides": {
+        "boss_fraction": 0.3,
+        "boss_act_probs": [
+          0.2,
+          0.4,
+          0.4
+        ],
+        "act2_fraction": 0.37,
+        "act2_elite_share": 0.729,
+        "act1_boss_reward": 0.1
+      }
+    }
+  ],
+  "added_steps_per_arm": 20000000,
+  "target_cumulative_steps": 54726992,
+  "milestone_runs_by_steps": {
+    "39726992": 128,
+    "44726992": 256
+  },
+  "budget_description": "Each arm adds 20M decisions from shared v1059; 5.5h training safety limit plus 1h evaluation reserve.",
+  "training_note": "第三轮：相同control v1059起点；对照与上游后幕课程组合；新增2000万决策；不使用DDP",
+  "strategy_source": "references/AlphaDefect-Public/zh/铁甲战士决策记录.md:97",
+  "stages": {
+    "1": "completed_shared_checkpoint_verified",
+    "2": "completed_exact_five_changes_verified",
+    "3": "completed_both_arms_added_20M",
+    "4": "completed_baseline_milestones_final_and_confirmation",
+    "5": "completed_final_audit_and_diagnosis_environment_anomaly_tracked"
+  },
+  "pause_after_training_launch_requested": true,
+  "execution_state": "artifacts/a10-round3/status.json",
+  "tmux_session": "sts-a10-round3",
+  "execution_document": "docs/experiment-round3-runbook.txt",
+  "started_at": 1796043337.5934436,
+  "conversation_pause": {
+    "requested_by_user": true,
+    "time": 1796043567.5941389,
+    "reason": "Pause conversation after successful training launch; background experiment continues",
+    "launch_audit": "artifacts/a10-round3/launch-audit.json"
+  },
+  "completion_evidence": [
+    "artifacts/a10-round3/final-audit.json",
+    "artifacts/a10-round3/diagnosis.json",
+    "artifacts/a10-round3/stuck-replay/audit.json"
+  ]
+}

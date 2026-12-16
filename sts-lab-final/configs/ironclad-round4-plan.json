@@ -1,0 +1,164 @@
+{
+  "status": "completed_and_reviewed",
+  "training_seed": 404,
+  "require_shared_parent": true,
+  "validation_prefix": "STSLAB_R4_VALID_",
+  "confirmation_prefix": "STSLAB_R4_CONFIRM_",
+  "arms": [
+    {
+      "name": "continue",
+      "parent_checkpoint": "artifacts/eval-a10-round3-late_boss-final/checkpoint.pt",
+      "parent_sha256": "c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588",
+      "parent_version": 1669,
+      "parent_steps": 54731930,
+      "overrides": {}
+    },
+    {
+      "name": "lower_noise",
+      "parent_checkpoint": "artifacts/eval-a10-round3-late_boss-final/checkpoint.pt",
+      "parent_sha256": "c80b6b2f8b74eee3ceca5039dd334803186f5117754f8c0066cc7e29e5ba7588",
+      "parent_version": 1669,
+      "parent_steps": 54731930,
+      "overrides": {
+        "lr": 0.00015,
+        "muon_lr": 0.0003,
+        "batch_steps": 65536
+      }
+    }
+  ],
+  "added_steps_per_arm": 20000000,
+  "target_cumulative_steps": 74731930,
+  "milestone_runs_by_steps": {
+    "64731930": 256
+  },
+  "budget_description": "First bounded block: 20M added decisions per arm; 6h safety cap plus 1h evaluation reserve. Reassess before any further block.",
+  "training_note": "Round4: same v1669 parent, corrected engine, +20M decisions each; unchanged late curriculum versus lower LR/larger rollout batch; no DDP.",
+  "strategy_source": "references/AlphaDefect-Public/zh/铁甲战士决策记录.md:94; exploratory branch, not a proven intervention for our current stage",
+  "recommended_driver_arguments": {
+    "train_hours": 6,
+    "eval_hours": 1,
+    "max_steps": 74731930,
+    "milestones": [
+      64731930
+    ],
+    "milestone_runs": 256,
+    "final_runs": 512,
+    "confirm_runs": 0
+  },
+  "preflight_gates": [
+    "COMPLETED: native combat outcome loss latch; artifacts/map-outcome-fix-001/audit.json. New baseline and both arms must use this same engine build.",
+    "Verify resumed optimizer parameter-group learning rates reflect each override.",
+    "Run isolated smoke updates for each branch and validate checkpoint/optimizer/finite state; smoke checkpoints are not formal parents.",
+    "Check CPU/RAM/GPU memory, effective SPS, policy lag and any stuck episodes.",
+    "Evaluate common parent on the new validation seeds; reserve distinct untouched final holdout seeds.",
+    "Implement and verify post-final selection plus candidate/parent confirmation; driver first-win auto-confirmation must remain disabled (confirm_runs=0)."
+  ],
+  "resource_plan": {
+    "training": "two independent single-GPU learners, logical cuda:0 and cuda:1",
+    "evaluation": "logical cuda:2",
+    "actors_per_arm": 2,
+    "envs_per_actor": 16,
+    "ddp": false
+  },
+  "continuation_policy": "Review +10M and +20M. After final selection, use fresh paired candidate/parent confirmation. Allocate a further bounded 20M-40M only after evidence review; no automatic unlimited continuation.",
+  "limitations": [
+    "A larger batch halves update count at a fixed decision budget; compare decisions and wall time, not version numbers.",
+    "Both arms retain curriculum, reward, architecture, observation and exploration settings of the shared parent.",
+    "64 environments per arm requires a new simultaneous-load benchmark and driver support; it is not enabled by this draft.",
+    "The late_boss parent is a practical candidate, not a statistically established winner."
+  ],
+  "execution_document": "docs/experiment-round4-plan.txt",
+  "environment_fix": {
+    "status": "verified",
+    "audit": "artifacts/map-outcome-fix-001/audit.json",
+    "dll_sha256": "3773be85f2de694220e2e2d24a9f43f64ef7437b559df555c67d723d3389fd7a"
+  },
+  "confirmation_runs": 1024,
+  "confirmation_protocol": {
+    "status": "completed",
+    "timing": "after final 512-run validation of both arms",
+    "candidate_selection": "highest full-run victory count; ties select continue",
+    "skip_condition": "both final arms have zero wins; record skip and diagnose",
+    "participants": [
+      "selected frozen final candidate",
+      "shared parent v1669"
+    ],
+    "runs_per_participant": 1024,
+    "seed_prefix": "STSLAB_R4_CONFIRM_",
+    "same_engine_required": true,
+    "same_seed_set_required": true,
+    "weights": "raw",
+    "report": [
+      "wins/runs",
+      "Wilson 95% interval",
+      "paired candidate-only and parent-only wins",
+      "exact paired test"
+    ],
+    "holdout_boundary": "development confirmation only; reserve separate >=1000 fresh final acceptance seeds"
+  },
+  "targets": {
+    "interpretation": "aspirational planning targets, not predicted improvements or relaxed course requirements",
+    "required_added_steps_per_arm": 20000000,
+    "confirmation_win_rate_target": 0.01,
+    "confirmation_min_wins_for_target": 11,
+    "stretch_confirmation_win_rate": [
+      0.03,
+      0.05
+    ],
+    "diagnostic_only": {
+      "act2_boss_conditional_success_target": 0.6,
+      "act3_first_boss_conditional_success_target": 0.2,
+      "act1_boss_conditional_success_reference": 0.9
+    },
+    "improvement_requirement": "Assess paired gain over the corrected-engine parent; reaching 1% alone does not establish improvement.",
+    "final_course_requirement": {
+      "by": "2026-12-21",
+      "point_estimate_min": 0.3,
+      "fresh_holdout_runs_min": 1000,
+      "report_interval": "Wilson 95%",
+      "interval_lower_bound_min_required": false
+    }
+  },
+  "time_estimate": {
+    "preflight_minutes": [
+      30,
+      60
+    ],
+    "pure_training_hours_at_previous_throughput": [
+      4.4,
+      4.5
+    ],
+    "overall_planning_hours": [
+      5.5,
+      7
+    ],
+    "final_and_confirmation_eval_minutes_at_previous_speed": [
+      45,
+      50
+    ],
+    "date_timezone": "2026-12-01 Asia/Shanghai",
+    "fixed_finish_time": null
+  },
+  "post_final_confirmation": {
+    "runs": 1024,
+    "tie_break_arm": "continue"
+  },
+  "require_full_step_budget": true,
+  "preflight_evidence": {
+    "resume_and_resources": "artifacts/a10-round4-preflight/audit.json",
+    "baseline": "artifacts/eval-a10-round4-baseline/audit.json",
+    "tests": "artifacts/a10-round4-driver-tests.log",
+    "unit_tests_passed": 35
+  },
+  "execution": {
+    "tmux": "sts-a10-round4",
+    "started_at": 1796067842.8729923,
+    "status": "artifacts/a10-round4/status.json",
+    "wrapper": "scripts/run_round4.py",
+    "runbook": "docs/experiment-round4-runbook.txt",
+    "launch_audit": "artifacts/a10-round4/launch-audit.json",
+    "launch_audit_passed": true,
+    "completion_review": "artifacts/a10-round4/review.json",
+    "results_document": "docs/experiment-round4-results.txt"
+  }
+}

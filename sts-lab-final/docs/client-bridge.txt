@@ -1,0 +1,189 @@
+STS Lab Client Bridge: Offline Candidate and Windows Operation
+==============================================================
+Updated 2026-12-16 for Mod source version 0.3.0. Windows acceptance is PENDING.
+The earlier frozen 0.2.0 package remains unchanged and supports Fast only.
+For its archive and hash read docs/live-client-integration-task.txt.
+The archive includes this guide, ACCEPTANCE.txt and OFFLINE-VALIDATION.json.
+
+Deployment and frozen identity
+------------------------------
+Windows runs the original v0.114.0 game, Mod and SSH tunnel. The server uses
+the exact CPU checkpoint listed in manifest.json under model.checkpoint_sha256.
+The default build uses raw round3 late_boss v1669. Testing an EMA checkpoint
+requires a separate audit and package with the matching SHA256.
+Single-player Ironclad, target A10. Windows needs no NVIDIA GPU or local
+model installation. Fast is the default. Search requires explicit server opt-in.
+Win rate requires a separate evaluation.
+
+Public game state -> linked AlphaDefect v29 encoder -> loopback HTTP over SSH
+-> frozen policy -> validated action -> native game controls -> fresh state.
+Pinned AlphaDefect commit: f77831b6ea77b8ece32daf1912154ae081da875c.
+No headless bootstrap, fake selector, game-rule patch or loop/stall-loss rule
+is installed in the Mod. Reflection reads inspected fields in the hash-pinned
+native assembly. Read-only observers track selection purpose and native tasks.
+
+Implemented scope, pending actual client acceptance
+---------------------------------------------------
+- Combat: legal cards/targets, usable potions and end turn.
+- Nested hand/deck/grid selection, upgrade/enchant/transform previews,
+  confirmation and cancellation subject to the frozen candidate protocol.
+- Rewards, card alternatives, bundles, map routes and repeated rest choices.
+- Ordinary events, ancient dialogue, Crystal Sphere, shops/fake merchant,
+  treasure/relic selection, reward/room/act continuation and terminal pause.
+- Advice, Step, Auto, Pause, input interruption, stale/duplicate response
+  rejection, bounded waits, disconnect handling and explicit resumption.
+
+The panel and logs distinguish three decision sources:
+  policy: a frozen-model choice among encoded candidates;
+  default: training-protocol gold/no-downside-relic collection;
+  ui: opening/confirming/proceeding where no learned choice is involved.
+All three require Step or Auto permission. Advice alone never executes them.
+Generic relic-selection overlays reuse Treasure/PickRelic encoding; their
+separate training coverage is unproven. This does not become a list-order
+heuristic. Unrecognized overlays (including tutorials or confirmation popups)
+pause with manual recovery rather than guessing a button.
+
+Server preparation (before the owner session)
+---------------------------------------------
+Reuse an existing matching service. Check its actual process and /health;
+do not trust an old status file or start a duplicate on occupied port 8770.
+From sts-lab-final, with the Python executable in artifacts/local-runtime.json:
+  <python> scripts/policy_service.py \
+    --checkpoint artifacts/eval-a10-round3-late_boss-final/checkpoint.pt \
+    --device cpu --threads 2 --port 8770
+  curl --noproxy '*' --fail http://127.0.0.1:8770/health
+For a search-enabled 0.3.0 session, add --enable-search --search-workers 4 to
+the server command. Search also needs the pinned Linux simulator and runtime.
+The service must report ready, CPU, v29, default fast and matching hashes.
+When search is enabled, /health also advertises search_enabled=true and
+search_budgets_ms with balanced=2000 and deep=5000.
+No public inference port is needed. The frozen checkpoint does not follow new
+training outputs automatically.
+
+Windows setup: one consolidated session
+---------------------------------------
+Close the game while installing. Extract the entire new archive to a working
+folder, preserving StsLabMod/ and windows/. Run in Windows PowerShell from
+that folder; replace GameDir and SSH destination with actual values:
+
+  .\windows\Install-StsLab.ps1 -GameDir 'C:\path\to\game' -WhatIf
+  .\windows\Install-StsLab.ps1 -GameDir 'C:\path\to\game'
+  .\windows\Test-StsLab.ps1 -GameDir 'C:\path\to\game' -Offline
+  .\windows\Start-StsLabTunnel.ps1 -SshDestination 'user@server'
+
+Keep the tunnel terminal open. In another terminal:
+  .\windows\Test-StsLab.ps1 -GameDir 'C:\path\to\game' -OutputFile health-check-001.json
+
+Installation verifies package and game hashes and backs up an existing Mod
+under GameDir\mods-backups\, outside the active mods directory. -WhatIf reads
+and validates but makes no changes. Scripts do not alter execution policy,
+install dependencies, store SSH credentials or launch the game. If local
+PowerShell policy blocks scripts, use the manual installation below or the
+machine's established script execution procedure.
+
+For another free local port, pass -Endpoint http://127.0.0.1:8771 to the
+installer and -LocalPort 8771 to the tunnel script. Server port remains 8770.
+-SshPort selects a non-default SSH port if needed. Test-StsLab bypasses proxies
+for local health checks. Matching installed hashes and a healthy tunnel do
+not establish actual game execution; its output states that distinction.
+
+Manual installation fallback:
+  Verify the archive SHA256 against the handoff, then copy StsLabMod/ into
+  GameDir\mods\, retaining all catalogs/config/license files. Back up an
+  existing StsLabMod outside mods/ before replacing it. Open a tunnel with:
+    ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8770:127.0.0.1:8770 user@server
+  Check with curl.exe --noproxy "*" --fail http://127.0.0.1:8770/health.
+  Compare model/game/catalog identities to manifest.json.
+
+Operation
+---------
+Launch with Mods enabled and start a disposable new single-player Ironclad
+run, with other gameplay-affecting Mods disabled. Load this Mod from the
+start so observable draw-top and selection history are available.
+Advice is the default. Step executes one decision, which may open a nested
+choice requiring another Step. Auto continues across supported decisions.
+Pause or game input stops automatic control. F8 shows/hides the panel.
+After input, disconnect, adapter failure or unsupported UI, resume explicitly;
+reconnection does not revive old authorization. An unchanged dispatched state
+times out after 10 seconds; continuous absence of a supported decision while
+Auto is armed times out after 30 seconds. Preserve the scene/log before retry.
+Use ACCEPTANCE.txt to record all scenarios in one session. A poor legal model
+choice is separate from a wrong target, illegal action or duplicate dispatch.
+
+Search in the 0.3.0 panel
+--------------------------
+The Fast button becomes available after the service confirms compatible
+search budgets and a matching checkpoint. Use Refresh to retry discovery
+after reconnecting. The button cycles through Fast, Balanced and Deep.
+Switching modes pauses automatic execution and requests fresh advice.
+The 2 and 5 second limits are server budgets. The SSH round trip is extra.
+
+To preserve a replayable prefix, start a new A10 run with the Mod loaded,
+then use Step or Auto from the first decision. For Balanced and Deep the
+Mod sends search_context containing the visible seed and the zero-based
+indices of prior model decisions actually dispatched. UI continuations and
+protocol defaults are excluded. No RNG state, private token or draw order
+is sent. The server checks the reconstructed public state and candidates
+before trying simulations. It may still use Fast for confident or forced
+choices, ordinary combat, missing history, mismatches or timeouts.
+
+Manual input at a model decision or a failed dispatch invalidates the
+recorded prefix. A mid-run load can also lack history. Advice still works
+in Fast, and the panel shows the fallback reason when search was requested.
+Start a fresh run to restore a complete prefix. Changing the mode alone
+does not invalidate prior actions. Check the response tier to see which
+mode produced the recommendation. The alternatives show policy priors.
+
+Evidence and offline diagnostics
+--------------------------------
+The Mod writes sts-lab-bridge.jsonl in the game's Godot user-data directory;
+locate the actual Windows path during the session. Retain that file, health
+report, manifest, seed/difficulty, scene notes, screenshots and recording in
+a new artifacts/live-client-session-YYYYMMDD-NNN/ folder on the server.
+No passwords or SSH secrets belong in the notes.
+
+Analyze without connecting or executing any game actions:
+  <python> scripts/analyze_client_session.py \
+    --log artifacts/live-client-session-YYYYMMDD-NNN/client-log.jsonl \
+    --manifest artifacts/client-package-NNN/manifest.json \
+    --out artifacts/live-client-session-YYYYMMDD-NNN/trace-report.json
+For direct-policy replay add --replay-checkpoint with the exact checkpoint
+listed in the package manifest. For search requests this rechecks the direct
+policy action only. The trace report also validates the recorded selected
+action and counts search outcomes. It does not rerun the simulations.
+Choose a new output filename on every run. Reports distinguish trace
+consistency, recorded failures, policy/default/UI decisions and inference
+replay. HTTP round trip, model computation and native-task duration are
+separate. Native tasks can await child choices; completion is not proof of
+animation completion. A consistent trace alone is not live acceptance.
+
+Offline checks and rebuilding
+-----------------------------
+Use installed SDK/Python paths from artifacts/local-runtime.json. Dependencies
+must already be restored for the following offline build:
+  <dotnet> build client/StsLabMod -c Release --no-restore
+  <dotnet> run --project probes/DecisionGateProbe -c Release --no-restore
+  <dotnet> build probes/ClientEncoderProbe -c Release --no-restore
+  python3 -m unittest discover -s tests -p 'test_*.py'
+  <python> scripts/check_client_bridge.py --transport memory --full-run \
+    --out artifacts/client-bridge-check-NNN
+  <python> scripts/check_client_bridge.py --transport tcp --tier balanced \
+    --full-run --out artifacts/client-search-check-NNN
+  <python> scripts/package_client_bridge.py --out artifacts/client-package-NNN \
+    --audit artifacts/client-bridge-check-NNN/audit.json
+  python3 scripts/verify_client_package.py \
+    --zip artifacts/client-package-NNN/sts-lab-client-prototype.zip
+
+Use new unused output directories. For a search audit pass its audit.json
+to package_client_bridge.py. If overriding --checkpoint, use the same file
+for the audit, packaging and server. Packaging requires the current compiled
+binary and frozen model to match the successful encoder/inference/replay
+audit. It includes no game DLLs, model weights, caches, raw frames or private
+API dumps. Catalog/default hashes are part of the configuration.
+
+Memory transport exercises the production HTTP parser/handler without a
+socket and measures handler/inference work only. --transport tcp is available
+when sockets are permitted. Neither mode validates Windows rendering, signal
+delivery, input interception or button execution. PowerShell is unavailable
+in the offline Linux environment; actual script execution is a Windows check.
+The original-game demo and autonomous-run claim remain pending live evidence.

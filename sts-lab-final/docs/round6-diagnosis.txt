@@ -1,0 +1,176 @@
+Round 6 pre-training diagnosis
+=============================
+Date: 2026-12-02, Asia/Shanghai.
+Status: bounded diagnosis completed; no formal Round6 training or three-GPU
+PPO smoke was launched. The proposal remains draft.
+Evidence index: artifacts/round6-diagnosis/audit.json.
+
+Confirmed faults and repairs
+----------------------------
+1. Full-run second-Boss telemetry used header[23], which identifies chained
+practice stages, not full-run Boss order. The original actor already uses
+completed Boss history correctly for curriculum sampling. The observational
+module now uses that same full-run history before receive updates it.
+
+The fix is patches/round6/curriculum_audit.py, installed in the runtime with
+an explicit version and SHA256 manifest. Every source listed in the frozen
+Round5 review was copied and hash-verified under:
+  artifacts/round5-frozen-sources-before-round6/
+Only the runtime telemetry module differs from that Round5 source set.
+The actor, reward implementation, model, native engine, checkpoint and
+historical results were not changed. Historical source verification must use
+the archive for the old telemetry file; do not rewrite the old review hashes.
+The old apply_round5_instrumentation.py intentionally expects v1 bytes and
+must not be used to reinstall over this versioned v2 runtime.
+
+Stage entry without an actionable frame is explicitly marked unobserved,
+with unknown HP/potions, instead of treating terminal HP zero as entry HP.
+It is excluded from resource averages. The new semantic audit verifies
+entry/end consistency, rejects duplicate stage records, and requires both
+Boss entries for a full-run or chained-practice victory. The earlier audit
+only checked accounting and archive closure, which missed this defect.
+three_gpu.py now uses both accounting and semantic coverage checks.
+
+2. The three-GPU idle guard treated an unavailable physical GPU's [N/A]
+process row as active work. On this machine physical GPU 0 is unavailable;
+the three CUDA devices correspond to the other three physical adapters.
+The guard now resolves actual CUDA UUIDs when that ambiguous row appears,
+then queries those adapters explicitly. It still rejects real process IDs,
+failed discovery and unknown status on usable cards. CUDA must be initialized
+before reading device_count/properties: the initial discovery count can
+include the unavailable adapter and disagree with initialized enumeration.
+
+The repaired guard passed a real idle check during patch installation and
+rejected our real GPU diagnostic while it was running. Evidence:
+  artifacts/round6-diagnosis/gpu-guard-live.json
+This is a launch-check repair, not evidence of three concurrent PPO learners.
+
+Native regression and limitations
+---------------------------------
+Four frozen development action tapes were replayed in two native headless
+engines: victory, second-Boss defeat, first-Boss defeat and early defeat.
+Final confirmation: 1,813 action decisions (the same cases were also used in
+the initial pre-installation pass; they are not additional independent games).
+Native observations, policy predictions,
+reward bookkeeping and Boss history matched with logging on/off. Python,
+NumPy and Torch RNG states were checked. Actual actor.receive was extracted
+from the actor loop and executed; actual send_segment and _finish were used.
+Old logging missed the second fight; corrected logging matched independent
+evaluation entry HP/potion records in both native two-Boss cases.
+Synthetic protocol cases supplement terminal/no-decision entry coverage.
+
+This does not claim Windows client parity or end-to-end PPO equivalence.
+The replay harness replaces orchestration and snapshot export, and does not
+replay action-time discard/exploration bookkeeping. GAE summaries are before
+batch fight-end centering. No diagnostic origin was relabeled as training.
+The final parity pass compares policy logits/values before and after the
+logging hooks. Its evidence is telemetry-confirmed/audit.json; the original
+pre-installation proof remains telemetry/audit.json and retains its manifest
+hash. The standalone semantic tests and scheduler tests passed: 6 + 18 = 24 tests.
+
+Learning signal findings
+-------------------------
+All 306 committed updates in each Round5 arm were checked through logged
+learner-accepted counts, not just environment allocation or practice wins.
+                                  ordinary continuation   chain curriculum
+Accepted full-run steps                  53.06%                 53.70%
+Accepted chained-Boss steps                3.80%                 15.30%
+Accepted second-only Boss steps            1.35%                  2.20%
+Last-50-update macro fraction             13.93%                 14.11%
+Last-50-update approximate KL             0.00884                0.00887
+NaN skips / stale / dropped / stuck       0 / 0 / 0 / 0          0 / 0 / 0 / 0
+
+The curriculum change reached the learner. There is no evidence here of
+silent rejection of the added chain experience or numerical collapse.
+Positive value explained variance does not mean a calibrated victory
+probability or adequate strategy; shaped returns are the value target.
+
+gamma is already 1. Combat and macro GAE lambda are .95. Full-run segments
+are emitted at map boundaries after at least 64 steps, so actual lengths
+can exceed 64 (including 111 steps in this replay sample). The next value
+is used for bootstrap; the learner does not simply discard everything
+beyond 64 decisions. Combat advantages also cut at completed-fight/map
+boundaries; macro GAE follows the non-combat sequence inside each segment.
+macro_cross_segment is disabled. Raising lambda/segment length alone does
+not remove the existing fight cuts or turn on whole-episode macro GAE.
+
+Observed receive/finish reward sums were 7.06 for the winning replay, 3.06
+for second-Boss defeat, 1.54 for first-Boss defeat, and .20 for early defeat.
+These omit action-time penalties in this harness. The winner's terminal
+increment was 4; full-run losses had terminal increment 0. lose_reward=-1
+belongs to combat practice, not full runs. These are existing upstream
+semantics, not an accidental missing terminal penalty discovered here.
+Separate isolated calls to actual _finish confirm the proposed C-arm bonus
+is 6 (victory_reward 4 + act3_boss2_reward 2), with loss still 0.
+
+The categorical value target clamps beyond [-2.5, 8]. The isolated target
+test confirmed that 8, 9 and 10 give the same categorical label. However,
+no target above 8 occurred in the four baseline replay summaries, the
+scalar value loss remains fully weighted, and hl_beta was 0 throughout
+Round5. This is a range risk to measure with the modified C-arm PPO batch,
+not evidence that the old model's value prediction was clipped at 8 or
+that the new reward necessarily breaks training. Do not change value-bin
+semantics under restored checkpoint weights without explicit migration.
+
+Matched-state transfer diagnosis
+---------------------------------
+48 chained states: four per ordered Boss pair from each of two R5 policies.
+48 second-only states: eight per Boss from each policy. Selection balanced
+available HP quartiles and used seed-hash ordering, never victory outcomes.
+All 48 pre-second states were reconstructed from native full-run action
+tapes with matching boundary/candidate/entry records. No HP/potion changes.
+Each state used two new diagnostic reseeds and both frozen policies, with
+the policy's full-run mode input: 384 completed games, no stuck games.
+
+                                      continue        chain_curriculum
+Two consecutive Boss fights              2/96                0/96
+First fight survived in those chains    20/96               22/96
+Second-Boss-only fights                  13/96               17/96
+
+The paired second-only difference is +4/96, with six candidate-only wins
+versus two control-only wins; ordinary paired p=.289. Chained wins are too
+sparse to establish superiority or reliable inferiority. Two reseeds are
+clustered within each state. State-cluster bootstrap intervals are in the
+artifacts, but sparse discrete outcomes make them unstable; do not treat
+their boundary endpoints as strong significance evidence.
+
+An adaptive extra 192 games tested only changing the selected candidate's
+policy input to combat-practice mode, on the identical states/reseeds:
+  chains: 0/96 in both modes; first-fight survival 23/96 versus 22/96;
+  second-only: 13/96 in practice mode versus 17/96 in full-run mode.
+Thus this sample does not support a deployment mode-switch fix or the claim
+that all improvement is hidden in the combat-mode embedding. No gameplay
+mode switch was installed. Total diagnosis: 576 games, all completed without
+stuck outcomes. These are transplant success rates, NOT full-run A10 rates.
+
+Conclusions and next gate
+-------------------------
+The confirmed logging defect and GPU idle-check defect are repaired.
+The low full-run win rate is not explained by either defect. Added chain
+experience genuinely entered PPO, but the matched sample does not establish
+better two-fight policy transfer. Keep the continuation comparator; do not
+allocate all three cards to the same stronger chain recipe on this evidence.
+The three proposed hypotheses remain reasonable experiments, not proven fixes.
+
+Next: real simultaneous three-GPU eight-update smoke, recording exact
+optimizer/counters, accepted categories, semantic stage coverage, value
+targets, policy age and resource/throughput samples; then the fresh parent
+baseline. Check the C-arm return range after GAE and batch centering. Only
+after those checks should the formal 3 x 20M experiment be prepared/launched.
+This turn did not perform either gate and did not mark the draft plan ready.
+
+Reproduction entries (each refuses overwriting its evidence directory)
+-----------------------------------------------------------------------
+Use the Python interpreter from artifacts/local-runtime.json:
+  scripts/check_round6_telemetry.py --out artifacts/round6-diagnosis/telemetry-confirmed
+  scripts/check_round6_terminal_rewards.py
+  scripts/diagnose_round6_bosses.py prepare
+  scripts/diagnose_round6_bosses.py run
+  scripts/diagnose_round6_bosses.py mode-probe
+  scripts/apply_round6_telemetry.py  (idempotent installation verification)
+Use system python3 for:
+  -m unittest discover -s tests -p 'test_round6_stages.py'
+  -m unittest discover -s tests -p 'test_three_gpu.py'
+  scripts/summarize_round6_diagnosis.py
+Reports, source checksums, raw diagnostic results and provenance are under
+artifacts/round6-diagnosis/. These files are local evidence, not training data.

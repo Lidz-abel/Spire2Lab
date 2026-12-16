@@ -1,6 +1,14 @@
 # Spire2Lab 代码来源说明
 
-更新时间：2026-11-15
+更新时间：2026-12-16
+
+2026-12-16 新增 [sts-lab-final](sts-lab-final/README.txt) 子项目。其无头环境、观测、
+PPO 训练和评测复用 AlphaDefect-Public 的 v0.114.0 实现。项目脚本负责实验调度、
+检查、分析和看板，接口补丁保存在 `sts-lab-final/patches/`。SimProbe 参考 sts2-sim
+示例，客户端适配参考 AlphaDefect-Public 和 STS2MCP。项目开发使用了 AI 编程辅助。
+固定提交和适配范围见[环境来源](sts-lab-final/sources.lock.json)、
+[客户端来源](sts-lab-final/client/sources.lock.json)及[适配说明](sts-lab-final/client/THIRD_PARTY_NOTICES.txt)。
+相关许可和上游声明保存在 [third_party](sts-lab-final/third_party/)。
 
 2026-11-15 E1训练契约：先定义公开输入、候选动作、GAE边界、种子与恢复用例，再
 编写sts2lab/rl_contract.py、scripts/check_rl_contract.py和tests/test_rl_contract.py。
